@@ -19,8 +19,9 @@ pub const SPEC: Spec = Spec {
     render: |ctx| Some(render(ctx)),
 };
 
-/// Below this percentage one percentage point is too large a share of the value to infer a window from.
-const MIN_INFERENCE_PERCENT: f64 = 6.0;
+/// Below this percentage one percentage point is too large a share of the value to infer a window from: the
+/// candidate range is wide enough to hold two equally round sizes (400K and 500K at 6%, 600K and 700K at 9%).
+const MIN_INFERENCE_PERCENT: f64 = 10.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Level {
@@ -336,8 +337,8 @@ mod tests {
         assert_eq!(infer_window(88_677, 22.0), Some(400_000));
         // [909K, 1.05M]: 1M has more trailing zeros than any multiple of 100K.
         assert_eq!(infer_window(100_000, 10.0), Some(1_000_000));
-        // [394K, 502K] holds 400K and 500K; the estimate 460K is nearer 500K.
-        assert_eq!(infer_window(27_600, 6.0), Some(500_000));
+        // [318K, 368K] holds no single-digit number; of 320K..360K the estimate 350K itself is nearest.
+        assert_eq!(infer_window(35_000, 10.0), Some(350_000));
         // A percentage with a fraction was not rounded: [349.2K, 350.8K].
         assert_eq!(infer_window(77_700, 22.2), Some(350_000));
         // [124015, 124138] has no number of three significant digits; the estimate 124076 is rounded instead.
@@ -347,12 +348,14 @@ mod tests {
     #[test]
     fn inference_declines_without_enough_signal() {
         assert_eq!(infer_window(12_000, 5.0), None);
-        assert_eq!(infer_window(12_000, 5.9), None);
+        assert_eq!(infer_window(12_000, 9.9), None);
+        // At 6% the range [394K, 502K] holds 400K and 500K alike, so nothing is guessed.
+        assert_eq!(infer_window(27_600, 6.0), None);
         assert_eq!(infer_window(0, 50.0), None);
         assert_eq!(infer_window(1, 500.0), None);
         assert_eq!(infer_window(1000, f64::NAN), None);
         assert_eq!(infer_window(1000, f64::INFINITY), None);
-        assert!(infer_window(u64::MAX, 6.0).is_some(), "no overflow");
+        assert!(infer_window(u64::MAX, 10.0).is_some(), "no overflow");
     }
 
     #[derive(Debug, Clone, Copy)]
@@ -371,24 +374,26 @@ mod tests {
     /// The lowest percentage from which every token count is traced back to `window`, checked for each token count
     /// up to a full window.
     fn reliable_from(window: u64, reporting: Reporting) -> u64 {
+        let lowest = format::to_u64(MIN_INFERENCE_PERCENT);
         let highest_miss = (1..=window)
             .filter_map(|used| {
                 let percent = reported_percent(used, window, reporting);
                 let inferred = infer_window(used, format::to_f64(percent));
-                (percent >= 6 && inferred != Some(window)).then_some(percent)
+                (percent >= lowest && inferred != Some(window)).then_some(percent)
             })
             .max();
-        highest_miss.map_or(6, |percent| percent + 1)
+        highest_miss.map_or(lowest, |percent| percent + 1)
     }
 
     #[test]
     fn real_windows_are_recovered_from_these_percentages_on() {
-        // 6 is the lowest percentage inference runs at. A window with fewer trailing zeros needs a narrower range:
-        // below these percentages 350K is mistaken for 300K, 400K, 340K or 360K, which `context.window` overrides.
+        // 10 is the lowest percentage inference runs at; the common round windows are right from there on. A window
+        // with fewer trailing zeros needs a narrower range: below these percentages 350K is mistaken for 340K or
+        // 360K, which `context.window` overrides.
         let expected = [
-            (200_000, 6, 6),
-            (400_000, 6, 7),
-            (1_000_000, 6, 6),
+            (200_000, 10, 10),
+            (400_000, 10, 10),
+            (1_000_000, 10, 10),
             (350_000, 36, 53),
         ];
         let measured = expected.map(|(window, _, _)| {
