@@ -168,23 +168,24 @@
   <div class="top">
     <header class="bar">
       <h1><b>statusrail</b> configure</h1>
-      <p class="path">Editing <code id="config-path">…</code></p>
+      <p class="path"><span data-t="editing">Editing</span> <code id="config-path">…</code></p>
       <div class="bar-end">
         <p id="save-state" role="status"></p>
         <div class="actions">
-          <button type="button" class="btn" id="restore">Restore defaults</button>
-          <button type="button" class="btn primary" id="save">Save</button>
-          <button type="button" class="btn" id="done">Done</button>
+          <button type="button" class="btn" id="language"></button>
+          <button type="button" class="btn" id="restore" data-t="restore">Restore defaults</button>
+          <button type="button" class="btn primary" id="save" data-t="save">Save</button>
+          <button type="button" class="btn" id="done" data-t="done">Done</button>
         </div>
       </div>
     </header>
     <section class="preview" aria-labelledby="preview-heading">
-      <h2 id="preview-heading" class="sr-only">Preview</h2>
+      <h2 id="preview-heading" class="sr-only" data-t="previewHeading">Preview</h2>
       <div class="terminal">
         <div class="prompt" aria-hidden="true">&gt;<i></i></div>
-        <pre id="preview" aria-label="Status line preview" tabindex="0"></pre>
+        <pre id="preview" aria-label="Status line preview" data-t-aria-label="previewLabel" tabindex="0"></pre>
       </div>
-      <p class="hint">Preview of a sample session. Dimmed parts are placeholders for widgets that have nothing to show for the sample; custom commands are never run here.</p>
+      <p class="hint" data-t="previewHint">Preview of a sample session. Dimmed parts are placeholders for widgets that have nothing to show for the sample; custom commands are never run here.</p>
     </section>
   </div>
 
@@ -193,93 +194,93 @@
   <main>
     <div>
       <section aria-labelledby="layout-heading" id="layout">
-        <h2 id="layout-heading">Layout</h2>
-        <p class="hint">Drag a widget to reorder it, move it to another line, or drop it under Unused. With the keyboard: focus a widget, then <kbd>←</kbd> <kbd>→</kbd> reorder, <kbd>↑</kbd> <kbd>↓</kbd> change line, <kbd>Delete</kbd> removes.</p>
+        <h2 id="layout-heading" data-t="layoutHeading">Layout</h2>
+        <p class="hint" data-t="layoutHint">Drag a widget to reorder it, move it to another line, or drop it under Unused. With the keyboard: focus a widget, then <kbd>←</kbd> <kbd>→</kbd> reorder, <kbd>↑</kbd> <kbd>↓</kbd> change line, <kbd>Delete</kbd> removes.</p>
         <p id="detail"></p>
         <ol id="rails"></ol>
-        <p class="below-rails"><button type="button" class="btn" id="add-line">Add line</button></p>
-        <h3 id="pool-heading">Unused</h3>
+        <p class="below-rails"><button type="button" class="btn" id="add-line" data-t="addLine">Add line</button></p>
+        <h3 id="pool-heading" data-t="unusedHeading">Unused</h3>
         <div class="pool" id="pool" data-drop="pool" role="group" aria-labelledby="pool-heading"></div>
-        <p class="hint below-rails">Click an unused widget to add it to the last line. Dashed widgets belong to other tools and appear in the status line only when that tool is detected on this machine. “Detected tools” stands for all of them that you have not placed yourself.</p>
+        <p class="hint below-rails" data-t="unusedHint">Click an unused widget to add it to the last line. Dashed widgets belong to other tools and appear in the status line only when that tool is detected on this machine. “Detected tools” stands for all of them that you have not placed yourself.</p>
       </section>
 
       <section aria-labelledby="custom-heading">
-        <h2 id="custom-heading">Custom widgets</h2>
-        <p class="hint">Your own text or the first line of a command's output. A new widget lands under Unused; drag it into a line.</p>
+        <h2 id="custom-heading" data-t="customHeading">Custom widgets</h2>
+        <p class="hint" data-t="customHint">Your own text or the first line of a command's output. A new widget lands under Unused; drag it into a line.</p>
         <ol id="custom-list"></ol>
-        <p class="below-rails"><button type="button" class="btn" id="add-custom">Add custom widget</button></p>
+        <p class="below-rails"><button type="button" class="btn" id="add-custom" data-t="addCustom">Add custom widget</button></p>
       </section>
     </div>
 
     <section aria-labelledby="settings-heading">
-      <h2 id="settings-heading">Settings</h2>
+      <h2 id="settings-heading" data-t="settingsHeading">Settings</h2>
       <fieldset class="group">
-        <legend>General</legend>
+        <legend data-t="generalLegend">General</legend>
         <div class="field">
-          <label for="refresh">Refresh interval (seconds)</label>
+          <label for="refresh" data-t="refreshLabel">Refresh interval (seconds)</label>
           <input id="refresh" type="number" min="1" step="1" inputmode="numeric" data-path="refresh_interval">
           <p class="error" data-error-for="refresh_interval"></p>
-          <p class="hint">Re-renders on a timer, so cost and tokens keep moving while only subagents are working. Claude Code picks up a new value after you run <code>statusrail setup</code>.</p>
+          <p class="hint" data-t="refreshHint">Re-renders on a timer, so cost and tokens keep moving while only subagents are working. Claude Code picks up a new value after you run <code>statusrail setup</code>.</p>
         </div>
         <div class="field">
-          <label for="separator">Separator</label>
+          <label for="separator" data-t="separatorLabel">Separator</label>
           <input id="separator" type="text" class="mono short" data-path="separator" spellcheck="false" autocomplete="off">
-          <p class="hint">Printed between widgets. Spaces count.</p>
+          <p class="hint" data-t="separatorHint">Printed between widgets. Spaces count.</p>
         </div>
       </fieldset>
       <fieldset class="group">
-        <legend>Context widget</legend>
+        <legend data-t="contextLegend">Context widget</legend>
         <div class="field">
-          <label for="warn">Warn at</label>
+          <label for="warn" data-t="warnLabel">Warn at</label>
           <div class="pair">
             <input id="warn" type="number" min="0" step="any" inputmode="decimal" data-path="context.warn.value">
-            <select aria-label="Warn threshold unit" data-path="context.warn.unit">
-              <option value="percent">% of the auto-compact window</option>
-              <option value="tokens">tokens</option>
+            <select aria-label="Warn threshold unit" data-t-aria-label="warnUnitLabel" data-path="context.warn.unit">
+              <option value="percent" data-t="unitPercent">% of the auto-compact window</option>
+              <option value="tokens" data-t="unitTokens">tokens</option>
             </select>
           </div>
           <p class="error" data-error-for="context.warn.value"></p>
-          <p class="hint">Turns yellow and suggests compacting soon.</p>
+          <p class="hint" data-t="warnHint">Turns yellow and suggests compacting soon.</p>
         </div>
         <div class="field">
-          <label for="danger">Danger at</label>
+          <label for="danger" data-t="dangerLabel">Danger at</label>
           <div class="pair">
             <input id="danger" type="number" min="0" step="any" inputmode="decimal" data-path="context.danger.value">
-            <select aria-label="Danger threshold unit" data-path="context.danger.unit">
-              <option value="percent">% of the auto-compact window</option>
-              <option value="tokens">tokens</option>
+            <select aria-label="Danger threshold unit" data-t-aria-label="dangerUnitLabel" data-path="context.danger.unit">
+              <option value="percent" data-t="unitPercent">% of the auto-compact window</option>
+              <option value="tokens" data-t="unitTokens">tokens</option>
             </select>
           </div>
           <p class="error" data-error-for="context.danger.value"></p>
-          <p class="hint">Turns red and shows the <code>/compact</code> command.</p>
+          <p class="hint" data-t="dangerHint">Turns red and shows the <code>/compact</code> command.</p>
         </div>
         <div class="field">
-          <label for="bar-width">Progress bar width (characters)</label>
+          <label for="bar-width" data-t="barWidthLabel">Progress bar width (characters)</label>
           <input id="bar-width" type="number" min="0" max="255" step="1" inputmode="numeric" data-path="context.bar_width">
           <p class="error" data-error-for="context.bar_width"></p>
         </div>
         <div class="field">
-          <label for="window">Auto-compact window (tokens)</label>
-          <input id="window" type="number" min="1" step="1" inputmode="numeric" placeholder="auto" data-path="context.window">
+          <label for="window" data-t="windowLabel">Auto-compact window (tokens)</label>
+          <input id="window" type="number" min="1" step="1" inputmode="numeric" placeholder="auto" data-t-placeholder="windowPlaceholder" data-path="context.window">
           <p class="error" data-error-for="context.window"></p>
-          <p class="hint">Leave empty to infer it from the session.</p>
+          <p class="hint" data-t="windowHint">Leave empty to infer it from the session.</p>
         </div>
       </fieldset>
       <fieldset class="group">
-        <legend>Tokens widget</legend>
+        <legend data-t="tokensLegend">Tokens widget</legend>
         <div class="field">
-          <label for="sub-label">Subagent label</label>
+          <label for="sub-label" data-t="subLabel">Subagent label</label>
           <input id="sub-label" type="text" class="mono short" data-path="tokens.sub_label" spellcheck="false" autocomplete="off">
-          <p class="hint">Goes in front of the subagent total, as in <code>tok 24.9M +sub 7.6M</code>.</p>
+          <p class="hint" data-t="subHint">Goes in front of the subagent total, as in <code>tok 24.9M +sub 7.6M</code>.</p>
         </div>
       </fieldset>
       <fieldset class="group">
-        <legend>Spend widget</legend>
+        <legend data-t="spendLegend">Spend widget</legend>
         <div class="field">
-          <label for="keep-days">Keep session baselines for (days)</label>
+          <label for="keep-days" data-t="keepDaysLabel">Keep session baselines for (days)</label>
           <input id="keep-days" type="number" min="0" step="1" inputmode="numeric" data-path="spend.keep_days">
           <p class="error" data-error-for="spend.keep_days"></p>
-          <p class="hint">Per-session cost baselines older than this are dropped.</p>
+          <p class="hint" data-t="keepDaysHint">Per-session cost baselines older than this are dropped.</p>
         </div>
       </fieldset>
     </section>
@@ -296,12 +297,280 @@
 
 const TOKEN = new URLSearchParams(location.search).get('t') || '';
 const $ = (id) => document.getElementById(id);
-const KIND_TAG = { integration: 'if detected', custom: 'custom', unknown: 'unknown' };
+
+/* ---------- languages ---------- */
+
+/* English for what the script writes. English for an element with `data-t` is the element's own markup; it is copied
+   in here when the page starts. */
+const EN = {
+  kindIntegration: 'if detected',
+  kindCustom: 'custom',
+  kindUnknown: 'unknown',
+  detailDefault: 'Point at or focus a widget to see what it shows.',
+  wholeNumber: '{what} must be a whole number, {range}.',
+  rangeMin: '{min} or more',
+  rangeBetween: 'from {min} to {max}',
+  inTokens: '{what} (tokens)',
+  percentRange: '{what} must be above 0 and at most 100 percent.',
+  whatWarn: 'Warn threshold',
+  whatDanger: 'Danger threshold',
+  whatBarWidth: 'Progress bar width',
+  whatWindow: 'Auto-compact window',
+  whatRefresh: 'Refresh interval',
+  whatKeepDays: 'Days to keep baselines',
+  whatTtl: 'Cache time of {id}',
+  whatTimeout: 'Timeout of {id}',
+  theCustomWidget: 'the custom widget',
+  customNeedsId: 'A custom widget needs an id.',
+  noId: '(no id)',
+  customCommandDescription: 'Custom widget: the first line a command prints.',
+  customTextDescription: 'Custom widget: fixed text.',
+  unknownDescription: 'No widget has this id. Remove it, or add a custom widget with this id.',
+  integrationNote: 'Appears only when this tool is detected on this machine.',
+  example: 'Example: ',
+  chipUnused: ', unused, press Enter to add',
+  chipPosition: ', line {line}, position {position}',
+  lineLabel: 'Line {line}',
+  emptyLine: 'Empty line: it is left out of the status line. Drop a widget here or delete it.',
+  moveLineUp: 'Move line {line} up',
+  moveLineDown: 'Move line {line} down',
+  deleteLine: 'Delete line {line}',
+  alreadyFirst: 'Already the first line',
+  alreadyLast: 'Already the last line',
+  onlyEmptyDeleted: 'Only an empty line can be deleted',
+  poolEmpty: 'Every widget is in the layout. Drop one here to remove it.',
+  removedFromLayout: '{label} removed from the layout.',
+  movedTo: '{label} is now on line {line}, position {position}.',
+  lineDeleted: 'Line {line} deleted.',
+  lineMoved: 'Line {from} is now line {to}.',
+  lineAdded: 'Line {line} added.',
+  fieldId: 'Id',
+  whatShows: 'What this widget shows',
+  shows: 'Shows',
+  fixedText: 'Fixed text',
+  commandOutput: 'Output of a command',
+  fieldText: 'Text',
+  fieldCommand: 'Command',
+  commandHint: 'Runs with sh -c as your user every time the status line renders, unless a cached result is still fresh. Its first line of output is shown. This page never runs it.',
+  fieldTtl: 'Reuse output for (seconds)',
+  ttlHint: '0 runs the command on every render.',
+  fieldTimeout: 'Give up after (milliseconds)',
+  fieldWhenPath: 'Only when this path exists',
+  whenPathPlaceholder: 'optional, for example ~/.tool/state.json',
+  whenPathHint: 'Leave empty to always show it.',
+  deleteWidget: 'Delete this widget',
+  customWidget: 'Custom widget',
+  deleted: '{what} deleted.',
+  addedUnderUnused: '{id} added under Unused.',
+  emptyPreview: '(empty: no line has a widget)',
+  previewFailed: 'Preview failed: {error}',
+  loadError: 'The config file could not be read ({error}). This page shows the defaults; saving replaces the file.',
+  fieldErrorsNotice: 'The preview is paused and saving is off until the highlighted fields are fixed.',
+  fixBeforeSaving: 'Fix before saving:',
+  unsaved: 'Unsaved changes',
+  savedTo: 'Saved to {path}',
+  noUnsaved: 'No unsaved changes',
+  notSavedProblems: 'Not saved: the config has problems.',
+  notSaved: 'Not saved: {error}',
+  serverGone: 'The configurator is no longer running (it exits after 15 minutes without a request). Unsaved changes on this page cannot be saved; run statusrail configure again.',
+  stoppedTitle: 'Configurator stopped',
+  stoppedText: 'You can close this tab. Run statusrail configure to open it again.',
+  defaultsRestored: 'Defaults restored on this page. Nothing is written until you save.',
+  undo: 'Undo',
+  unsavedPrompt: 'You have unsaved changes.',
+  saveAndFinish: 'Save and finish',
+  finishWithoutSaving: 'Finish without saving',
+  keepEditing: 'Keep editing',
+  notRunningTitle: 'The configurator is not running',
+  notRunningText: 'Run statusrail configure and use the page it opens.',
+  cannotReachTitle: 'This page cannot reach its configurator',
+};
+
+/* Chinese for every key: the ones in EN and the `data-t` ones in the markup. Messages that come from the server
+   (config problems, read and write errors) stay in English. */
+const ZH = {
+  editing: '正在编辑',
+  restore: '恢复默认',
+  save: '保存',
+  done: '完成',
+  previewHeading: '预览',
+  previewLabel: '状态栏预览',
+  previewHint: '这是一个示例会话的预览。变暗的部分是占位：对应的组件在示例里没有内容可显示；这里不会运行自定义命令。',
+  layoutHeading: '布局',
+  layoutHint: '拖动组件可以调整顺序、移到另一行，或者放进「未使用」。用键盘：先聚焦一个组件，<kbd>←</kbd> <kbd>→</kbd> 调整顺序，<kbd>↑</kbd> <kbd>↓</kbd> 换行，<kbd>Delete</kbd> 移除。',
+  addLine: '添加一行',
+  unusedHeading: '未使用',
+  unusedHint: '点击未使用的组件，会把它加到最后一行。虚线框的组件属于其他工具，只有在本机检测到该工具时才会出现在状态栏里。「已检测到的工具」代表所有你没有单独摆放的这类组件。',
+  customHeading: '自定义组件',
+  customHint: '显示你自己的文字，或者一条命令输出的第一行。新建的组件先出现在「未使用」里，把它拖进某一行。',
+  addCustom: '添加自定义组件',
+  settingsHeading: '设置',
+  generalLegend: '通用',
+  refreshLabel: '刷新间隔（秒）',
+  refreshHint: '按定时器重新渲染，这样只有 subagent 在工作时成本和 token 也会继续更新。修改后要运行 <code>statusrail setup</code>，Claude Code 才会用上新值。',
+  separatorLabel: '分隔符',
+  separatorHint: '显示在组件之间，空格也算在内。',
+  contextLegend: '上下文组件',
+  warnLabel: '提醒阈值',
+  warnUnitLabel: '提醒阈值的单位',
+  unitPercent: '%（占自动压缩窗口）',
+  unitTokens: 'token 数',
+  warnHint: '达到后变黄，并提示尽快压缩。',
+  dangerLabel: '危险阈值',
+  dangerUnitLabel: '危险阈值的单位',
+  dangerHint: '达到后变红，并显示 <code>/compact</code> 命令。',
+  barWidthLabel: '进度条宽度（字符数）',
+  windowLabel: '自动压缩窗口（token 数）',
+  windowPlaceholder: '自动',
+  windowHint: '留空则根据会话数据推断。',
+  tokensLegend: 'Token 组件',
+  subLabel: 'subagent 标签',
+  subHint: '显示在 subagent 合计之前，例如 <code>tok 24.9M +sub 7.6M</code>。',
+  spendLegend: '花费组件',
+  keepDaysLabel: '会话基线保留天数',
+  keepDaysHint: '超过这个天数的会话成本基线会被清除。',
+
+  kindIntegration: '检测到才显示',
+  kindCustom: '自定义',
+  kindUnknown: '未知',
+  detailDefault: '把鼠标移到组件上或聚焦它，可以看到它显示什么。',
+  wholeNumber: '{what}必须是整数，{range}。',
+  rangeMin: '不小于 {min}',
+  rangeBetween: '在 {min} 到 {max} 之间',
+  inTokens: '{what}（token 数）',
+  percentRange: '{what}必须大于 0 且不超过 100（百分比）。',
+  whatWarn: '提醒阈值',
+  whatDanger: '危险阈值',
+  whatBarWidth: '进度条宽度',
+  whatWindow: '自动压缩窗口',
+  whatRefresh: '刷新间隔',
+  whatKeepDays: '基线保留天数',
+  whatTtl: '{id} 的缓存时间',
+  whatTimeout: '{id} 的超时时间',
+  theCustomWidget: '该自定义组件',
+  customNeedsId: '自定义组件需要一个 id。',
+  noId: '（没有 id）',
+  customCommandDescription: '自定义组件：一条命令输出的第一行。',
+  customTextDescription: '自定义组件：固定文字。',
+  unknownDescription: '没有组件使用这个 id。移除它，或者添加一个使用这个 id 的自定义组件。',
+  integrationNote: '只有在本机检测到这个工具时才会显示。',
+  example: '示例：',
+  chipUnused: '，未使用，按 Enter 添加',
+  chipPosition: '，第 {line} 行，第 {position} 个',
+  lineLabel: '第 {line} 行',
+  emptyLine: '空行：不会出现在状态栏里。把组件拖到这里，或者删除这一行。',
+  moveLineUp: '把第 {line} 行上移',
+  moveLineDown: '把第 {line} 行下移',
+  deleteLine: '删除第 {line} 行',
+  alreadyFirst: '已经是第一行',
+  alreadyLast: '已经是最后一行',
+  onlyEmptyDeleted: '只能删除空行',
+  poolEmpty: '所有组件都已在布局里。把组件拖到这里可以移除它。',
+  removedFromLayout: '{label} 已从布局中移除。',
+  movedTo: '{label} 现在在第 {line} 行第 {position} 个。',
+  lineDeleted: '第 {line} 行已删除。',
+  lineMoved: '第 {from} 行现在是第 {to} 行。',
+  lineAdded: '已添加第 {line} 行。',
+  fieldId: 'Id',
+  whatShows: '这个组件显示什么',
+  shows: '显示内容',
+  fixedText: '固定文字',
+  commandOutput: '命令的输出',
+  fieldText: '文字',
+  fieldCommand: '命令',
+  commandHint: '每次渲染状态栏时以你的用户身份用 sh -c 运行，除非缓存的结果还没过期。显示它输出的第一行。本页面不会运行它。',
+  fieldTtl: '输出复用时间（秒）',
+  ttlHint: '填 0 表示每次渲染都运行命令。',
+  fieldTimeout: '超时放弃（毫秒）',
+  fieldWhenPath: '仅当这个路径存在时显示',
+  whenPathPlaceholder: '可选，例如 ~/.tool/state.json',
+  whenPathHint: '留空则始终显示。',
+  deleteWidget: '删除这个组件',
+  customWidget: '自定义组件',
+  deleted: '{what} 已删除。',
+  addedUnderUnused: '{id} 已添加到「未使用」。',
+  emptyPreview: '（空：没有任何一行放了组件）',
+  previewFailed: '预览失败：{error}',
+  loadError: '无法读取配置文件（{error}）。本页显示的是默认值；保存会覆盖该文件。',
+  fieldErrorsNotice: '标红的字段修正之前，预览暂停，也不能保存。',
+  fixBeforeSaving: '保存前需要修正：',
+  unsaved: '有未保存的修改',
+  savedTo: '已保存到 {path}',
+  noUnsaved: '没有未保存的修改',
+  notSavedProblems: '未保存：配置有问题。',
+  notSaved: '未保存：{error}',
+  serverGone: '配置页服务已经退出（15 分钟没有请求会自动退出）。本页未保存的修改无法保存；请重新运行 statusrail configure。',
+  stoppedTitle: '配置页已关闭',
+  stoppedText: '可以关闭这个标签页。再次打开请运行 statusrail configure。',
+  defaultsRestored: '本页已恢复为默认值。保存之前不会写入任何内容。',
+  undo: '撤销',
+  unsavedPrompt: '你有未保存的修改。',
+  saveAndFinish: '保存并完成',
+  finishWithoutSaving: '不保存，直接完成',
+  keepEditing: '继续编辑',
+  notRunningTitle: '配置页服务没有在运行',
+  notRunningText: '请运行 statusrail configure，并使用它打开的页面。',
+  cannotReachTitle: '本页面连接不上配置页服务',
+};
+
+/* Chinese name and description of the widgets the server lists, by id. An id that is missing here shows the
+   server's English. */
+const ZH_WIDGETS = {
+  project: ['项目', '目录名和 git 分支；已跟踪的文件与上次提交不同时带 *。不在 git 仓库里时只显示目录名。'],
+  context: ['上下文', '已用上下文占自动压缩窗口的比例，达到提醒和危险阈值时提示压缩。'],
+  duration: ['时长', '会话开始以来经过的时间。'],
+  tasks: ['任务', '会话任务列表里的已完成数和总数。没有任务时隐藏。'],
+  model: ['模型', '模型名称和推理强度。Opus、Sonnet、Haiku 缩写为系列名加版本号。'],
+  tokens: ['Token', '主 agent 和 subagent 用掉的 token，每条消息只算一次。transcript 很大、还没读完时末尾带 …。'],
+  limits: ['额度', '5 小时和 7 天限额的用量及各自的重置时间。Claude Code 没有提供这些数据时隐藏。'],
+  spend: ['花费', '会话成本（含 subagent）、本轮成本，以及今天所有会话的合计。'],
+  integrations: ['已检测到的工具', '本机检测到、且没有在布局里单独摆放的所有集成。'],
+  ponytail: ['ponytail', 'ponytail 复用已有定义、没有新写代码的次数：本会话和今天。它的日志存在时显示。'],
+};
+
+/* A cookie, not localStorage: the port changes on every run, and storage is per port while a cookie is per host. */
+const LANGUAGE_COOKIE = 'statusrail_language';
+
+function initialLanguage() {
+  const saved = document.cookie.split('; ').find((entry) => entry.startsWith(`${LANGUAGE_COOKIE}=`));
+  if (saved) return saved.endsWith('=zh') ? 'zh' : 'en';
+  return (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+}
+
+let language = initialLanguage();
+
+/* The text for `key` in the current language, with each `{name}` replaced by `values.name`. */
+function msg(key, values) {
+  let text = (language === 'zh' && ZH[key]) || EN[key] || key;
+  for (const [name, value] of Object.entries(values || {})) text = text.replaceAll(`{${name}}`, String(value));
+  return text;
+}
+
+/* Writes the current language into the markup: `data-t` elements and `data-t-<attribute>` attributes. Their values
+   are constants from the tables above, so setting them as markup is safe. */
+function applyLanguage() {
+  document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
+  for (const node of document.querySelectorAll('[data-t]')) {
+    EN[node.dataset.t] ??= node.innerHTML;
+    node.innerHTML = msg(node.dataset.t);
+  }
+  for (const attribute of ['aria-label', 'placeholder']) {
+    for (const node of document.querySelectorAll(`[data-t-${attribute}]`)) {
+      const key = node.getAttribute(`data-t-${attribute}`);
+      EN[key] ??= node.getAttribute(attribute);
+      node.setAttribute(attribute, msg(key));
+    }
+  }
+  const other = $('language');
+  other.textContent = language === 'zh' ? 'English' : '中文';
+  other.lang = language === 'zh' ? 'en' : 'zh-CN';
+}
+
+const kindTag = (kind) => ({ integration: msg('kindIntegration'), custom: msg('kindCustom'), unknown: msg('kindUnknown') })[kind];
 /* A layout entry that starts with this points at a custom widget by its row key instead of its id, so the chip
    follows the widget while its id is being typed and can never merge with another widget's id on the way. */
 const REF = '\u0001';
 const refOf = (widget) => `${REF}${widget.key}`;
-const DETAIL_DEFAULT = 'Point at or focus a widget to see what it shows.';
 
 const state = {
   catalog: [],
@@ -381,44 +650,45 @@ function configFromModel(model) {
     const text = String(raw).trim();
     const number = Number(text);
     if (text === '' || !Number.isSafeInteger(number) || number < min || number > max) {
-      const range = max === Infinity ? `${min} or more` : `from ${min} to ${max}`;
-      errors.push({ path, message: `${what} must be a whole number, ${range}.` });
+      const range = max === Infinity ? msg('rangeMin', { min }) : msg('rangeBetween', { min, max });
+      errors.push({ path, message: msg('wholeNumber', { what, range }) });
       return min;
     }
     return number;
   };
   const threshold = (path, entry, what) => {
-    if (entry.unit === 'tokens') return whole(path, entry.value, 1, Infinity, `${what} (tokens)`);
+    if (entry.unit === 'tokens') return whole(path, entry.value, 1, Infinity, msg('inTokens', { what }));
     const text = String(entry.value).trim();
     const number = Number(text);
     if (text === '' || !(number > 0 && number <= 100)) {
-      errors.push({ path, message: `${what} must be above 0 and at most 100 percent.` });
+      errors.push({ path, message: msg('percentRange', { what }) });
       return '1%';
     }
     return `${number}%`;
   };
   const context = {
-    warn: threshold('context.warn.value', model.context.warn, 'Warn threshold'),
-    danger: threshold('context.danger.value', model.context.danger, 'Danger threshold'),
-    bar_width: whole('context.bar_width', model.context.bar_width, 0, 255, 'Progress bar width'),
+    warn: threshold('context.warn.value', model.context.warn, msg('whatWarn')),
+    danger: threshold('context.danger.value', model.context.danger, msg('whatDanger')),
+    bar_width: whole('context.bar_width', model.context.bar_width, 0, 255, msg('whatBarWidth')),
   };
   // `window` is optional in the struct and must be absent, not null, when empty.
   if (String(model.context.window).trim() !== '') {
-    context.window = whole('context.window', model.context.window, 1, Infinity, 'Auto-compact window');
+    context.window = whole('context.window', model.context.window, 1, Infinity, msg('whatWindow'));
   }
   const custom = model.custom.map((widget) => {
     const base = `custom.${widget.key}`;
     const entry = { id: widget.id.trim() };
-    if (entry.id === '') errors.push({ path: `${base}.id`, message: 'A custom widget needs an id.' });
+    if (entry.id === '') errors.push({ path: `${base}.id`, message: msg('customNeedsId') });
     if (widget.mode === 'text' && widget.text !== '') entry.text = widget.text;
     if (widget.mode === 'command' && widget.command.trim() !== '') entry.command = widget.command;
-    entry.ttl = whole(`${base}.ttl`, widget.ttl, 0, Infinity, `Cache time of ${entry.id || 'the custom widget'}`);
-    entry.timeout_ms = whole(`${base}.timeout_ms`, widget.timeout_ms, 0, Infinity, `Timeout of ${entry.id || 'the custom widget'}`);
+    const id = entry.id || msg('theCustomWidget');
+    entry.ttl = whole(`${base}.ttl`, widget.ttl, 0, Infinity, msg('whatTtl', { id }));
+    entry.timeout_ms = whole(`${base}.timeout_ms`, widget.timeout_ms, 0, Infinity, msg('whatTimeout', { id }));
     if (widget.when_path.trim() !== '') entry.when_path = widget.when_path.trim();
     return entry;
   });
   const config = {
-    refresh_interval: whole('refresh_interval', model.refresh_interval, 1, 4294967295, 'Refresh interval'),
+    refresh_interval: whole('refresh_interval', model.refresh_interval, 1, 4294967295, msg('whatRefresh')),
     separator: model.separator,
     lines: model.lines.filter((line) => line.length > 0).map((line) => line.map((entry) => {
       const widget = model.custom.find((candidate) => refOf(candidate) === entry);
@@ -426,7 +696,7 @@ function configFromModel(model) {
     })),
     context,
     tokens: { sub_label: model.tokens.sub_label },
-    spend: { keep_days: whole('spend.keep_days', model.spend.keep_days, 0, 4294967295, 'Days to keep baselines') },
+    spend: { keep_days: whole('spend.keep_days', model.spend.keep_days, 0, 4294967295, msg('whatKeepDays')) },
     custom,
   };
   return { config, errors };
@@ -442,14 +712,16 @@ function widgetInfo(entry) {
     const id = custom.id.trim();
     return {
       id,
-      label: id || '(no id)',
+      label: id || msg('noId'),
       kind: 'custom',
-      description: command ? 'Custom widget: the first line a command prints.' : 'Custom widget: fixed text.',
+      description: command ? msg('customCommandDescription') : msg('customTextDescription'),
       sample: command ? custom.command : custom.text,
     };
   }
-  return state.catalog.find((candidate) => candidate.id === entry)
-    || { id: entry, label: entry, kind: 'unknown', description: 'No widget has this id. Remove it, or add a custom widget with this id.', sample: '' };
+  const known = state.catalog.find((candidate) => candidate.id === entry);
+  if (!known) return { id: entry, label: entry, kind: 'unknown', description: msg('unknownDescription'), sample: '' };
+  const chinese = language === 'zh' && ZH_WIDGETS[known.id];
+  return chinese ? { ...known, label: chinese[0], description: chinese[1] } : known;
 }
 
 /* Layout ids that name a custom widget become references to it. Built-in ids win, as they do when rendering. */
@@ -477,16 +749,16 @@ const detail = $('detail');
 function showDetail(chip) {
   detail.replaceChildren();
   if (!chip) {
-    detail.textContent = DETAIL_DEFAULT;
+    detail.textContent = msg('detailDefault');
     return;
   }
   const info = widgetInfo(chip.dataset.entry);
   const what = el('span', 'what');
   what.append(el('b', '', info.label), ` ${info.description}`);
-  if (info.kind === 'integration') what.append(' Appears only when this tool is detected on this machine.');
+  if (info.kind === 'integration') what.append(` ${msg('integrationNote')}`);
   detail.append(what);
   if (info.sample) {
-    const example = el('span', 'example', 'Example: ');
+    const example = el('span', 'example', msg('example'));
     example.append(el('code', '', info.sample));
     detail.append(example);
   }
@@ -503,8 +775,8 @@ function chipElement(entry, line, index) {
   chip.dataset.index = index;
   chip.setAttribute('aria-describedby', 'detail');
   chip.append(el('span', '', info.label));
-  if (KIND_TAG[info.kind]) chip.append(el('span', 'chip-tag', KIND_TAG[info.kind]));
-  chip.append(el('span', 'sr-only', line === 'pool' ? ', unused, press Enter to add' : `, line ${line + 1}, position ${index + 1}`));
+  if (kindTag(info.kind)) chip.append(el('span', 'chip-tag', kindTag(info.kind)));
+  chip.append(el('span', 'sr-only', line === 'pool' ? msg('chipUnused') : msg('chipPosition', { line: line + 1, position: index + 1 })));
   return chip;
 }
 
@@ -528,14 +800,15 @@ function renderLayout() {
     rail.dataset.drop = 'line';
     rail.dataset.line = line;
     rail.setAttribute('role', 'group');
-    rail.setAttribute('aria-label', `Line ${line + 1}`);
+    const numbered = { line: line + 1 };
+    rail.setAttribute('aria-label', msg('lineLabel', numbered));
     rail.append(...ids.map((id, index) => chipElement(id, line, index)));
-    if (ids.length === 0) rail.append(el('span', 'rail-empty', 'Empty line: it is left out of the status line. Drop a widget here or delete it.'));
+    if (ids.length === 0) rail.append(el('span', 'rail-empty', msg('emptyLine')));
     const tools = el('div', 'rail-tools');
     tools.append(
-      toolButton('↑', `Move line ${line + 1} up`, line, 'up', line === 0 ? 'Already the first line' : ''),
-      toolButton('↓', `Move line ${line + 1} down`, line, 'down', line === lines.length - 1 ? 'Already the last line' : ''),
-      toolButton('×', `Delete line ${line + 1}`, line, 'delete', ids.length > 0 ? 'Only an empty line can be deleted' : ''),
+      toolButton('↑', msg('moveLineUp', numbered), line, 'up', line === 0 ? msg('alreadyFirst') : ''),
+      toolButton('↓', msg('moveLineDown', numbered), line, 'down', line === lines.length - 1 ? msg('alreadyLast') : ''),
+      toolButton('×', msg('deleteLine', numbered), line, 'delete', ids.length > 0 ? msg('onlyEmptyDeleted') : ''),
     );
     const number = el('span', 'rail-number', String(line + 1));
     number.setAttribute('aria-hidden', 'true');
@@ -544,7 +817,7 @@ function renderLayout() {
   }));
   const unused = unusedEntries();
   pool.replaceChildren(...unused.map((entry) => chipElement(entry, 'pool', 0)));
-  if (unused.length === 0) pool.append(el('span', 'pool-empty', 'Every widget is in the layout. Drop one here to remove it.'));
+  if (unused.length === 0) pool.append(el('span', 'pool-empty', msg('poolEmpty')));
   showDetail(null);
 }
 
@@ -581,7 +854,9 @@ function moveWidget(entry, from, to) {
     showDetail(moved);
   }
   const label = widgetInfo(entry).label;
-  announce(to.line === 'pool' ? `${label} removed from the layout.` : `${label} is now on line ${to.line + 1}, position ${to.index + 1}.`);
+  announce(to.line === 'pool'
+    ? msg('removedFromLayout', { label })
+    : msg('movedTo', { label, line: to.line + 1, position: to.index + 1 }));
   edited();
 }
 
@@ -636,11 +911,11 @@ function lineTool(action, line) {
   let focusLine = line;
   if (action === 'delete') {
     lines.splice(line, 1);
-    announce(`Line ${line + 1} deleted.`);
+    announce(msg('lineDeleted', { line: line + 1 }));
   } else {
     focusLine = action === 'up' ? line - 1 : line + 1;
     [lines[line], lines[focusLine]] = [lines[focusLine], lines[line]];
-    announce(`Line ${line + 1} is now line ${focusLine + 1}.`);
+    announce(msg('lineMoved', { from: line + 1, to: focusLine + 1 }));
   }
   renderLayout();
   const sameTool = rails.querySelector(`.tool[data-tool="${action}"][data-line="${focusLine}"]:not(:disabled)`);
@@ -651,7 +926,7 @@ function lineTool(action, line) {
 $('add-line').addEventListener('click', () => {
   state.model.lines.push([]);
   renderLayout();
-  announce(`Line ${state.model.lines.length} added.`);
+  announce(msg('lineAdded', { line: state.model.lines.length }));
   edited();
 });
 
@@ -821,12 +1096,12 @@ function customField(widget, name, label, options) {
 function customRow(widget) {
   const row = el('li', 'custom-row');
   const set = (name) => (value) => { widget[name] = value; edited(); };
-  row.append(customField(widget, 'id', 'Id', { mono: true, change: (value) => { widget.id = value; renderLayout(); edited(); } }));
+  row.append(customField(widget, 'id', msg('fieldId'), { mono: true, change: (value) => { widget.id = value; renderLayout(); edited(); } }));
 
   const mode = el('fieldset', 'field');
-  mode.append(el('legend', 'sr-only', 'What this widget shows'), el('span', 'label', 'Shows'));
+  mode.append(el('legend', 'sr-only', msg('whatShows')), el('span', 'label', msg('shows')));
   const choices = el('div', 'mode');
-  for (const [value, text] of [['text', 'Fixed text'], ['command', 'Output of a command']]) {
+  for (const [value, text] of [['text', msg('fixedText')], ['command', msg('commandOutput')]]) {
     const label = el('label');
     const radio = el('input');
     radio.type = 'radio';
@@ -847,24 +1122,23 @@ function customRow(widget) {
   row.append(mode);
 
   if (widget.mode === 'text') {
-    row.append(customField(widget, 'text', 'Text', { mono: true, wide: true, change: set('text') }));
+    row.append(customField(widget, 'text', msg('fieldText'), { mono: true, wide: true, change: set('text') }));
   } else {
     row.append(
-      customField(widget, 'command', 'Command', {
-        mono: true, wide: true, caution: true, change: set('command'),
-        hint: 'Runs with sh -c as your user every time the status line renders, unless a cached result is still fresh. Its first line of output is shown. This page never runs it.',
+      customField(widget, 'command', msg('fieldCommand'), {
+        mono: true, wide: true, caution: true, change: set('command'), hint: msg('commandHint'),
       }),
-      customField(widget, 'ttl', 'Reuse output for (seconds)', { number: true, change: set('ttl'), hint: '0 runs the command on every render.' }),
-      customField(widget, 'timeout_ms', 'Give up after (milliseconds)', { number: true, change: set('timeout_ms') }),
+      customField(widget, 'ttl', msg('fieldTtl'), { number: true, change: set('ttl'), hint: msg('ttlHint') }),
+      customField(widget, 'timeout_ms', msg('fieldTimeout'), { number: true, change: set('timeout_ms') }),
     );
   }
-  row.append(customField(widget, 'when_path', 'Only when this path exists', {
-    mono: true, wide: true, placeholder: 'optional, for example ~/.tool/state.json', change: set('when_path'),
-    hint: 'Leave empty to always show it.',
+  row.append(customField(widget, 'when_path', msg('fieldWhenPath'), {
+    mono: true, wide: true, placeholder: msg('whenPathPlaceholder'), change: set('when_path'),
+    hint: msg('whenPathHint'),
   }));
 
   const end = el('div', 'field row-end wide');
-  const remove = el('button', 'btn quiet', 'Delete this widget');
+  const remove = el('button', 'btn quiet', msg('deleteWidget'));
   remove.type = 'button';
   remove.addEventListener('click', () => {
     const id = widget.id.trim();
@@ -872,7 +1146,7 @@ function customRow(widget) {
     state.model.custom = state.model.custom.filter((other) => other !== widget);
     renderCustom();
     renderLayout();
-    announce(`${id || 'Custom widget'} deleted.`);
+    announce(msg('deleted', { what: id || msg('customWidget') }));
     $('add-custom').focus();
     edited();
   });
@@ -896,7 +1170,7 @@ $('add-custom').addEventListener('click', () => {
   const idInput = $(`custom-${widget.key}-id`);
   idInput.focus();
   idInput.select();
-  announce(`${widget.id} added under Unused.`);
+  announce(msg('addedUnderUnused', { id: widget.id }));
   edited();
 });
 
@@ -937,7 +1211,7 @@ function paintAnsi(text) {
     }
     emit(piece.slice(end + 1));
   }
-  if (!fragment.hasChildNodes()) fragment.append(el('span', 'dim', '(empty: no line has a widget)'));
+  if (!fragment.hasChildNodes()) fragment.append(el('span', 'dim', msg('emptyPreview')));
   previewNode.replaceChildren(fragment);
 }
 
@@ -954,7 +1228,7 @@ async function runPreview() {
       state.problems = data.problems;
       state.requestError = '';
     } else {
-      state.requestError = `Preview failed: ${data.error || `HTTP ${status}`}`;
+      state.requestError = msg('previewFailed', { error: data.error || `HTTP ${status}` });
     }
   } catch (error) {
     serverGone(error);
@@ -993,11 +1267,11 @@ function notice(kind, text, items, actions) {
 
 function renderNotices() {
   const nodes = [];
-  if (state.loadError) nodes.push(notice('warn', `The config file could not be read (${state.loadError}). This page shows the defaults; saving replaces the file.`));
+  if (state.loadError) nodes.push(notice('warn', msg('loadError', { error: state.loadError })));
   if (state.flash) nodes.push(notice('', state.flash.text, null, state.flash.actions));
   if (state.requestError) nodes.push(notice('error', state.requestError));
-  if (state.fieldErrors.length > 0) nodes.push(notice('error', 'The preview is paused and saving is off until the highlighted fields are fixed.'));
-  else if (state.problems.length > 0) nodes.push(notice('error', 'Fix before saving:', state.problems));
+  if (state.fieldErrors.length > 0) nodes.push(notice('error', msg('fieldErrorsNotice')));
+  else if (state.problems.length > 0) nodes.push(notice('error', msg('fixBeforeSaving'), state.problems));
   $('notices').replaceChildren(...nodes);
 }
 
@@ -1005,13 +1279,13 @@ function renderSaveState() {
   const node = $('save-state');
   if (isDirty()) {
     node.dataset.state = 'dirty';
-    node.textContent = 'Unsaved changes';
+    node.textContent = msg('unsaved');
   } else if (state.savedPath) {
     node.dataset.state = 'saved';
-    node.textContent = `Saved to ${state.savedPath}`;
+    node.textContent = msg('savedTo', { path: state.savedPath });
   } else {
     node.dataset.state = 'clean';
-    node.textContent = 'No unsaved changes';
+    node.textContent = msg('noUnsaved');
   }
   // "Saved to <path>" already names the file; showing "Editing <path>" next to it would only crowd the bar.
   $('config-path').parentElement.hidden = node.dataset.state === 'saved';
@@ -1054,9 +1328,9 @@ async function save() {
       state.flash = null;
     } else if (status === 422) {
       state.problems = data.problems;
-      state.requestError = 'Not saved: the config has problems.';
+      state.requestError = msg('notSavedProblems');
     } else {
-      state.requestError = `Not saved: ${data.error || `HTTP ${status}`}`;
+      state.requestError = msg('notSaved', { error: data.error || `HTTP ${status}` });
     }
     renderSaveState();
     renderNotices();
@@ -1077,22 +1351,29 @@ function showStopped(title, text) {
 
 function serverGone(error) {
   if (!(error instanceof ServerGone)) throw error;
-  state.requestError = 'The configurator is no longer running (it exits after 15 minutes without a request). Unsaved changes on this page cannot be saved; run statusrail configure again.';
+  state.requestError = msg('serverGone');
   renderNotices();
 }
 
 async function finish() {
   try { await api('POST', '/api/quit'); } catch { /* already stopped, which is what Done asks for */ }
-  showStopped('Configurator stopped', 'You can close this tab. Run statusrail configure to open it again.');
+  showStopped(msg('stoppedTitle'), msg('stoppedText'));
 }
 
+$('language').addEventListener('click', () => {
+  language = language === 'zh' ? 'en' : 'zh';
+  document.cookie = `${LANGUAGE_COOKIE}=${language}; max-age=31536000; path=/; samesite=strict`;
+  applyLanguage();
+  // A pending question was written in the other language; the page it asked about is still there to ask again.
+  if (state.model) renderAll();
+});
 $('save').addEventListener('click', save);
 $('restore').addEventListener('click', () => {
   const before = state.model;
   state.model = modelFromConfig(state.defaults);
   state.flash = {
-    text: 'Defaults restored on this page. Nothing is written until you save.',
-    actions: [{ label: 'Undo', run: () => { state.model = before; renderAll(); } }],
+    text: msg('defaultsRestored'),
+    actions: [{ label: msg('undo'), run: () => { state.model = before; renderAll(); } }],
   };
   renderAll(true);
 });
@@ -1102,11 +1383,11 @@ $('done').addEventListener('click', () => {
     return;
   }
   state.flash = {
-    text: 'You have unsaved changes.',
+    text: msg('unsavedPrompt'),
     actions: [
-      { label: 'Save and finish', primary: true, run: async () => { if (await save()) finish(); } },
-      { label: 'Finish without saving', run: finish },
-      { label: 'Keep editing', run: () => { state.flash = null; renderNotices(); } },
+      { label: msg('saveAndFinish'), primary: true, run: async () => { if (await save()) finish(); } },
+      { label: msg('finishWithoutSaving'), run: finish },
+      { label: msg('keepEditing'), run: () => { state.flash = null; renderNotices(); } },
     ],
   };
   renderNotices();
@@ -1117,15 +1398,16 @@ window.addEventListener('beforeunload', (event) => {
 });
 
 async function start() {
+  applyLanguage();
   let reply;
   try {
     reply = await api('GET', '/api/state');
   } catch {
-    showStopped('The configurator is not running', 'Run statusrail configure and use the page it opens.');
+    showStopped(msg('notRunningTitle'), msg('notRunningText'));
     return;
   }
   if (reply.status !== 200) {
-    showStopped('This page cannot reach its configurator', reply.data.error || `HTTP ${reply.status}`);
+    showStopped(msg('cannotReachTitle'), reply.data.error || `HTTP ${reply.status}`);
     return;
   }
   const { data } = reply;

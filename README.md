@@ -40,6 +40,9 @@ opens a local page: drag widgets between lines, change thresholds, and see a pre
 
 ![The configure page: a live preview on top, widgets arranged in lines on the left, thresholds on the right](docs/configure.png)
 
+The page is in English or Chinese ([screenshot](docs/configure-zh.png)): it follows the browser's language, and the
+button at the top right switches and remembers the choice.
+
 The same file by hand:
 
 ```toml

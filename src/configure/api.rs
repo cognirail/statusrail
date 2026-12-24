@@ -650,6 +650,50 @@ mod tests {
         }
     }
 
+    /// The text between `open` and the next `\n};`: the body of one of the page's tables.
+    fn table(open: &str) -> &'static str {
+        let (_, rest) = PAGE.split_once(open).unwrap();
+        rest.split_once("\n};").unwrap().0
+    }
+
+    /// What follows each `marker` in the page, up to `end`.
+    fn named_after(marker: &'static str, end: char) -> impl Iterator<Item = &'static str> {
+        PAGE.split(marker)
+            .skip(1)
+            .filter_map(move |rest| rest.split(end).next())
+    }
+
+    #[test]
+    fn every_text_of_the_page_has_a_chinese_version() {
+        let (english, chinese) = (table("const EN = {"), table("const ZH = {"));
+        let has = |table: &str, key: &str| table.contains(&format!("\n  {key}: "));
+        let markup: Vec<&str> = ["data-t=\"", "data-t-aria-label=\"", "data-t-placeholder=\""]
+            .into_iter()
+            .flat_map(|marker| named_after(marker, '"'))
+            .collect();
+        assert!(markup.len() > 30, "the markup keys were not found");
+        for key in &markup {
+            assert!(has(chinese, key), "no Chinese for the markup text {key:?}");
+        }
+        let script: Vec<&str> = named_after("msg('", '\'').collect();
+        assert!(script.len() > 60, "the script keys were not found");
+        for key in script {
+            assert!(has(chinese, key), "no Chinese for the message {key:?}");
+            assert!(
+                has(english, key) || markup.contains(&key),
+                "no English for the message {key:?}"
+            );
+        }
+        let widgets = table("const ZH_WIDGETS = {");
+        for entry in crate::widgets::catalog() {
+            assert!(
+                widgets.contains(&format!("\n  {}: [", entry.id)),
+                "no Chinese name for the widget {:?}",
+                entry.id
+            );
+        }
+    }
+
     #[test]
     fn responses_carry_length_and_lockdown_headers() {
         let text = String::from_utf8(Response::error(404, "not found").to_bytes()).unwrap();
