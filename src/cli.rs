@@ -1,0 +1,97 @@
+//! Command line entry: no arguments renders the status line from stdin; subcommands manage the configuration.
+
+use std::io::{self, Write};
+use std::process::ExitCode;
+
+use crate::config::Config;
+use crate::env::Env;
+use crate::input::Input;
+use crate::render::{self, Mode};
+use crate::{configure, setup, style, widgets};
+
+const HELP: &str = "\
+statusrail — a config-driven status line for Claude Code
+
+Usage:
+  statusrail              Render the status line from the JSON on stdin (what Claude Code runs)
+  statusrail configure    Open the layout editor in your browser
+  statusrail setup        Point Claude Code's statusLine setting at this binary
+  statusrail check        Validate the config file
+  statusrail widgets      List available widgets as JSON
+  statusrail --version
+";
+
+/// Writes to stdout. A closed pipe is not an error for a status line, so the result is dropped.
+pub fn out(text: &str) {
+    let _ = writeln!(io::stdout(), "{text}");
+}
+
+/// Writes to stderr.
+pub fn err(text: &str) {
+    let _ = writeln!(io::stderr(), "{text}");
+}
+
+pub fn run(args: &[String]) -> ExitCode {
+    let env = Env::from_process();
+    let command = args.first().map(String::as_str);
+    let rest = args.get(1..).unwrap_or_default();
+    match command {
+        None => render_stdin(&env),
+        Some("configure") => configure::run(&env, rest),
+        Some("setup") => setup::run(&env, rest),
+        Some("check") => check(&env),
+        Some("widgets") => {
+            out(&serde_json::to_string_pretty(&widgets::catalog()).unwrap_or_default());
+            ExitCode::SUCCESS
+        }
+        Some("--version" | "-V" | "version") => {
+            out(concat!("statusrail ", env!("CARGO_PKG_VERSION")));
+            ExitCode::SUCCESS
+        }
+        Some("--help" | "-h" | "help") => {
+            out(HELP);
+            ExitCode::SUCCESS
+        }
+        Some(other) => {
+            err(&format!("statusrail: unknown command {other:?}\n\n{HELP}"));
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Always exits 0: a failing status line command makes Claude Code show nothing at all.
+fn render_stdin(env: &Env) -> ExitCode {
+    let stdin = io::read_to_string(io::stdin()).unwrap_or_default();
+    let Ok(input) = Input::parse(&stdin) else {
+        out(&style::paint(
+            style::DIM,
+            "statusrail: no session data on stdin",
+        ));
+        return ExitCode::SUCCESS;
+    };
+    let loaded = Config::load(&env.config_path);
+    let mut text = render::render(&input, &loaded.config, env, Mode::Live);
+    if let Some(error) = loaded.error {
+        let first_line = error.lines().next().unwrap_or_default();
+        let notice = format!("⚠ statusrail: {first_line} — using defaults; run `statusrail check`");
+        text = format!("{text}\n{}", style::paint(style::DANGER, &notice));
+    }
+    out(&text);
+    ExitCode::SUCCESS
+}
+
+fn check(env: &Env) -> ExitCode {
+    let path = env.config_path.display();
+    let problems = match Config::read(&env.config_path) {
+        Ok(config) => config.problems(),
+        Err(error) => vec![error.to_string()],
+    };
+    if problems.is_empty() {
+        out(&format!("ok: {path}"));
+        return ExitCode::SUCCESS;
+    }
+    for problem in &problems {
+        err(&format!("{path}: {problem}"));
+    }
+    ExitCode::FAILURE
+}

@@ -1,0 +1,23 @@
+[package]
+name = "statusrail"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+description = "A fast, config-driven status line for Claude Code that counts subagent tokens and cost."
+repository = "https://github.com/cognirail/statusrail"
+readme = "README.md"
+keywords = ["claude-code", "statusline", "cli"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+toml = "1.2.3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = true
