@@ -25,11 +25,16 @@ pub fn read<T: Default + DeserializeOwned>(path: &Path) -> T {
         .unwrap_or_default()
 }
 
-/// Replaces the file's content atomically.
-pub fn write<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
+/// Replaces the file's content atomically: readers see the old bytes or the new bytes, never a mix.
+pub fn replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let temp = sibling(path, &format!(".{}.tmp", std::process::id()));
-    fs::write(&temp, serde_json::to_vec(value)?)?;
+    fs::write(&temp, bytes)?;
     fs::rename(&temp, path)
+}
+
+/// Replaces the file's content with `value` as JSON, atomically.
+pub fn write<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
+    replace(path, &serde_json::to_vec(value)?)
 }
 
 /// Locks, reads, lets `change` modify the value, then writes it back. Returns what `change` returns.

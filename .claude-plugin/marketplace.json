@@ -1,0 +1,11 @@
+{
+  "name": "statusrail",
+  "owner": { "name": "cognirail" },
+  "plugins": [
+    {
+      "name": "statusrail",
+      "description": "Config-driven status line for Claude Code with correct subagent token and cost accounting",
+      "source": "./"
+    }
+  ]
+}

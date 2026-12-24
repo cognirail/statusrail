@@ -62,21 +62,26 @@ pub fn run(args: &[String]) -> ExitCode {
 /// Always exits 0: a failing status line command makes Claude Code show nothing at all.
 fn render_stdin(env: &Env) -> ExitCode {
     let stdin = io::read_to_string(io::stdin()).unwrap_or_default();
+    let paint = |color, text: &str| {
+        if env.color {
+            style::paint(color, text)
+        } else {
+            text.to_owned()
+        }
+    };
     let Ok(input) = Input::parse(&stdin) else {
-        out(&style::paint(
-            style::DIM,
-            "statusrail: no session data on stdin",
-        ));
+        out(&paint(style::DIM, "statusrail: no session data on stdin"));
         return ExitCode::SUCCESS;
     };
     let loaded = Config::load(&env.config_path);
-    let mut text = render::render(&input, &loaded.config, env, Mode::Live);
+    let mut lines = vec![render::render(&input, &loaded.config, env, Mode::Live)];
     if let Some(error) = loaded.error {
         let first_line = error.lines().next().unwrap_or_default();
         let notice = format!("⚠ statusrail: {first_line} — using defaults; run `statusrail check`");
-        text = format!("{text}\n{}", style::paint(style::DANGER, &notice));
+        lines.push(paint(style::DANGER, &notice));
     }
-    out(&text);
+    lines.retain(|line| !line.is_empty());
+    out(&lines.join("\n"));
     ExitCode::SUCCESS
 }
 
