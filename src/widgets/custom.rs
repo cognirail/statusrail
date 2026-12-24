@@ -3,8 +3,9 @@
 //! A command runs at most once per `ttl`, whether it succeeds or not, so a slow or broken command cannot stall every
 //! render. Its last good output stays on screen while it fails.
 
+use std::fs;
 use std::io::{self, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -95,9 +96,22 @@ fn output(child: &mut Child, stdin: &str, timeout: Duration) -> Option<Vec<u8>> 
     }
 }
 
-/// Runs `command` with `sh -c` and returns the first line it prints (possibly empty), or `None` when it fails, exits
-/// non-zero or takes longer than `timeout`.
-fn run(command: &str, stdin: &str, dir: Option<&Path>, timeout: Duration) -> Option<String> {
+/// The directory of the config file, symlinks resolved: a config linked into `~/.config` from a dotfiles repository
+/// finds the scripts that sit next to the real file. `None` while there is no config file.
+fn config_dir(config_path: &Path) -> Option<PathBuf> {
+    let real = fs::canonicalize(config_path).ok()?;
+    real.parent().map(Path::to_path_buf)
+}
+
+/// Runs `command` with `sh -c` in `dir`, with `STATUSRAIL_CONFIG_DIR` set to `config_dir`, and returns the first line
+/// it prints (possibly empty), or `None` when it fails, exits non-zero or takes longer than `timeout`.
+fn run(
+    command: &str,
+    stdin: &str,
+    dir: Option<&Path>,
+    config_dir: Option<&Path>,
+    timeout: Duration,
+) -> Option<String> {
     let mut shell = Command::new("sh");
     shell
         .arg("-c")
@@ -107,6 +121,9 @@ fn run(command: &str, stdin: &str, dir: Option<&Path>, timeout: Duration) -> Opt
         .stderr(Stdio::null());
     if let Some(dir) = dir {
         shell.current_dir(dir);
+    }
+    if let Some(config_dir) = config_dir {
+        shell.env("STATUSRAIL_CONFIG_DIR", config_dir);
     }
     // Its own process group, so `stop` can kill the command's children without touching Claude Code's.
     #[cfg(unix)]
@@ -155,7 +172,8 @@ pub fn render(ctx: &Ctx<'_>, widget: &CustomWidget) -> Option<String> {
                 .take()
                 .filter(|cached| cached.command == key)
                 .map(|cached| cached.text);
-            let text = run(command, &ctx.input.raw, dir, timeout)
+            let config_dir = config_dir(&ctx.env.config_path);
+            let text = run(command, &ctx.input.raw, dir, config_dir.as_deref(), timeout)
                 .or(last_good)
                 .unwrap_or_default();
             *cached = Some(Cached {
@@ -172,9 +190,6 @@ pub fn render(ctx: &Ctx<'_>, widget: &CustomWidget) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::PathBuf;
-
     use chrono::TimeDelta;
 
     use super::*;
@@ -287,6 +302,29 @@ mod tests {
         assert_eq!(
             render(&ctx, &widget("pwd -P", 0)).map(PathBuf::from),
             Some(dir)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn command_is_told_where_the_real_config_file_is() {
+        let mut sandbox = Sandbox::new("custom-config-dir", &[]);
+        let print = widget(r#"printf '%s\n' "${STATUSRAIL_CONFIG_DIR-unset}""#, 0);
+        assert_eq!(
+            show(&sandbox, &print).as_deref(),
+            Some("unset"),
+            "no config file"
+        );
+
+        let real = sandbox.dir.join("dotfiles");
+        fs::create_dir_all(&real).unwrap();
+        fs::write(real.join("config.toml"), "").unwrap();
+        let link = sandbox.dir.join("linked.toml");
+        std::os::unix::fs::symlink(real.join("config.toml"), &link).unwrap();
+        sandbox.env.config_path = link;
+        assert_eq!(
+            show(&sandbox, &print).map(PathBuf::from),
+            Some(fs::canonicalize(&real).unwrap())
         );
     }
 
