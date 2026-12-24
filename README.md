@@ -3,10 +3,7 @@
 A status line for [Claude Code](https://code.claude.com/docs/en/statusline) that is fast, driven by one config
 file, and counts subagents correctly.
 
-```
-statusrail(main*) │ ███████░░░ 78%(312K/400K) ⚠ compact soon │ ⏱ 1h24m │ Tasks 3/5
-◆ Opus 4.6 (H) │ tok 24.9M +sub 7.6M │ 5h 54% →14:30 · 7d 15% →12-26 09:00 │ Σ$10.00 Δ$0.21 · 💰 $37.40
-```
+![The status line in three states: normal, 78% of the auto-compact window with "compact soon", and 93% with "/compact"](docs/statusline.png)
 
 - **Context against the auto-compact window.** A 1M-token model auto-compacts at 400K by default. The bar, the
   percentage and the alerts follow that window, so the red alert arrives before the compaction, not after.
@@ -39,7 +36,11 @@ statusrail configure
 ```
 
 opens a local page: drag widgets between lines, change thresholds, and see a preview. Saving writes
-`~/.config/statusrail/config.toml` (`$STATUSRAIL_CONFIG` overrides the path). The same file by hand:
+`~/.config/statusrail/config.toml` (`$STATUSRAIL_CONFIG` overrides the path).
+
+![The configure page: a live preview on top, widgets arranged in lines on the left, thresholds on the right](docs/configure.png)
+
+The same file by hand:
 
 ```toml
 refresh_interval = 5          # seconds; applied by `statusrail setup`
