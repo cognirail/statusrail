@@ -3,7 +3,7 @@
 A status line for [Claude Code](https://code.claude.com/docs/en/statusline) that is fast, driven by one config
 file, and counts subagents correctly.
 
-![The status line on a 1M model in three states: normal, 312K with "compact soon", and 372K with "/compact"](docs/statusline.png)
+![The status line on a 1M model in three states: normal, 312K with "compact", and 372K with "/compact"](docs/statusline.png)
 
 - **A warning before auto-compact.** The bar and the figures show the model's full window. The alerts follow the
   auto-compact window: a 1M model that auto-compacts at 400K turns yellow at 300K and red at 360K. With auto-compact
@@ -73,7 +73,7 @@ keep_days = 7
 | id | shows |
 | --- | --- |
 | `project` | folder and git branch, `*` when there are uncommitted changes |
-| `context` | context in use against the model's full window; `⚠ compact soon` at `warn`, `⛔ /compact` at `danger` |
+| `context` | context in use against the model's full window; `⚠ compact` at `warn`, `⛔ /compact` at `danger` |
 | `duration` | session wall-clock time |
 | `tasks` | completed / total tasks |
 | `model` | model and reasoning effort |

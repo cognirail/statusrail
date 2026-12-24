@@ -14,7 +14,7 @@ pub const SPEC: Spec = Spec {
     id: "context",
     label: "Context",
     description: "Context in use against the model's window, with a compact hint as auto-compact gets close.",
-    sample: "███░░░░░░░ 31%(312K/1M) ⚠ compact soon",
+    sample: "███░░░░░░░ 31%(312K/1M) ⚠ compact",
     render: |ctx| Some(render(ctx)),
 };
 
@@ -38,7 +38,7 @@ impl Level {
     fn hint(self) -> Option<&'static str> {
         match self {
             Self::Safe => None,
-            Self::Warn => Some("⚠ compact soon"),
+            Self::Warn => Some("⚠ compact"),
             Self::Danger => Some("⛔ /compact"),
         }
     }
@@ -175,12 +175,12 @@ mod tests {
         let cases = [
             // Auto-compact at 400K.
             (74.0, 296_000, "██░░░░░░░░ 30%(296K/1M)"),
-            (75.0, 300_000, "▇▇▇░░░░░░░ 30%(300K/1M) ⚠ compact soon"),
-            (89.0, 356_000, "▇▇▇░░░░░░░ 36%(356K/1M) ⚠ compact soon"),
+            (75.0, 300_000, "▇▇▇░░░░░░░ 30%(300K/1M) ⚠ compact"),
+            (89.0, 356_000, "▇▇▇░░░░░░░ 36%(356K/1M) ⚠ compact"),
             (90.0, 360_000, "███░░░░░░░ 36%(360K/1M) ⛔ /compact"),
             // Auto-compact off: the same tokens are a share of the full window.
             (36.0, 360_000, "███░░░░░░░ 36%(360K/1M)"),
-            (75.0, 750_000, "▇▇▇▇▇▇▇░░░ 75%(750K/1M) ⚠ compact soon"),
+            (75.0, 750_000, "▇▇▇▇▇▇▇░░░ 75%(750K/1M) ⚠ compact"),
         ];
         for (percent, used, expected) in cases {
             assert_eq!(plain(&at(percent, used), &config), expected);
@@ -199,7 +199,7 @@ mod tests {
                 style::BAR_EMPTY,
                 style::RESET,
                 style::paint(style::WARN, "32%(320K/1M)"),
-                style::paint(style::WARN, "⚠ compact soon")
+                style::paint(style::WARN, "⚠ compact")
             )
         );
         let danger = text(&at(95.0, 380_000), &config);
