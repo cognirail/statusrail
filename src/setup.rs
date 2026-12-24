@@ -59,12 +59,36 @@ fn shell_command(executable: &Path) -> String {
     }
 }
 
-fn settings_path(env: &Env, args: &[String]) -> PathBuf {
-    let explicit = args
-        .iter()
-        .position(|arg| arg == "--settings")
-        .and_then(|index| args.get(index + 1))
-        .map(PathBuf::from);
+const USAGE: &str = "\
+Usage: statusrail setup [--print] [--settings <path>]
+
+  --print            Print the statusLine snippet instead of writing it
+  --settings <path>  The settings file to update (default: Claude Code's user settings.json)";
+
+#[derive(Debug, Default, PartialEq)]
+struct Options {
+    print: bool,
+    settings: Option<PathBuf>,
+}
+
+/// Anything not understood is an error: setup writes a settings file, so it must never guess what was meant.
+fn options(args: &[String]) -> Result<Options, String> {
+    let mut options = Options::default();
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--print" => options.print = true,
+            "--settings" => {
+                let path = rest.next().ok_or("--settings needs a path")?;
+                options.settings = Some(PathBuf::from(path));
+            }
+            other => return Err(format!("unknown argument {other:?}")),
+        }
+    }
+    Ok(options)
+}
+
+fn settings_path(env: &Env, explicit: Option<PathBuf>) -> PathBuf {
     explicit.unwrap_or_else(|| {
         env.var("CLAUDE_CONFIG_DIR")
             .map_or_else(|| env.home.join(".claude"), PathBuf::from)
@@ -91,6 +115,17 @@ fn write_settings(path: &Path, command: &str, refresh_interval: u32) -> Result<(
 }
 
 pub fn run(env: &Env, args: &[String]) -> ExitCode {
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        cli::out(USAGE);
+        return ExitCode::SUCCESS;
+    }
+    let options = match options(args) {
+        Ok(options) => options,
+        Err(error) => {
+            cli::err(&format!("statusrail setup: {error}\n\n{USAGE}"));
+            return ExitCode::from(2);
+        }
+    };
     let executable = match std::env::current_exe() {
         Ok(path) => path,
         Err(error) => {
@@ -102,12 +137,12 @@ pub fn run(env: &Env, args: &[String]) -> ExitCode {
     };
     let command = shell_command(&executable);
     let refresh_interval = Config::load(&env.config_path).config.refresh_interval;
-    if args.iter().any(|arg| arg == "--print") {
+    if options.print {
         let snippet = json!({ "statusLine": status_line(None, &command, refresh_interval) });
         cli::out(&serde_json::to_string_pretty(&snippet).unwrap_or_default());
         return ExitCode::SUCCESS;
     }
-    let path = settings_path(env, args);
+    let path = settings_path(env, options.settings);
     match write_settings(&path, &command, refresh_interval) {
         Ok(()) => {
             cli::out(&format!(
@@ -194,20 +229,35 @@ mod tests {
     #[test]
     fn settings_path_prefers_flag_then_claude_config_dir() {
         let sandbox = Sandbox::new("setup-path", &[("CLAUDE_CONFIG_DIR", "/cfg")]);
-        let flag = ["--settings".to_owned(), "/x/s.json".to_owned()];
         assert_eq!(
-            settings_path(&sandbox.env, &flag),
+            settings_path(&sandbox.env, Some(PathBuf::from("/x/s.json"))),
             PathBuf::from("/x/s.json")
         );
         assert_eq!(
-            settings_path(&sandbox.env, &[]),
+            settings_path(&sandbox.env, None),
             PathBuf::from("/cfg/settings.json")
         );
         let plain = Sandbox::new("setup-path-home", &[]);
         assert_eq!(
-            settings_path(&plain.env, &[]),
+            settings_path(&plain.env, None),
             plain.env.home.join(".claude").join("settings.json")
         );
+    }
+
+    #[test]
+    fn arguments_that_are_not_understood_are_errors() {
+        let args = |list: &[&str]| list.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+        assert_eq!(options(&[]), Ok(Options::default()));
+        assert_eq!(
+            options(&args(&["--settings", "/x/s.json", "--print"])),
+            Ok(Options {
+                print: true,
+                settings: Some(PathBuf::from("/x/s.json")),
+            })
+        );
+        assert!(options(&args(&["--settings"])).is_err());
+        assert!(options(&args(&["--settings=/x/s.json"])).is_err());
+        assert!(options(&args(&["--dry-run"])).is_err());
     }
 
     #[test]

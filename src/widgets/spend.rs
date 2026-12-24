@@ -107,10 +107,9 @@ pub fn drop_stale<V>(
 fn turn_cost(daily: &mut Daily, tick: &Tick<'_>, prompt: &str, recorded: Option<f64>) -> f64 {
     let base = match daily.prompts.get(tick.session) {
         Some(turn) if turn.id == prompt => turn.base,
-        // A new prompt starts where the previous turn's last render left the session cost.
-        Some(_) => recorded.unwrap_or(tick.cost),
-        // First sight of the session, possibly mid-turn: where the turn started is unknown, so it counts from here.
-        None => tick.cost,
+        // A new prompt, or the first render that carries one, starts where the last render left the session cost.
+        // A session never seen before may be mid-turn: where the turn started is unknown, so it counts from here.
+        _ => recorded.unwrap_or(tick.cost),
     };
     daily.prompts.insert(
         tick.session.to_owned(),
@@ -145,10 +144,12 @@ fn advance(daily: &mut Daily, tick: &Tick<'_>) -> Shown {
         .map(|prompt| turn_cost(daily, tick, prompt, recorded));
     // A session seen for the first time adds nothing: how much of its cost was spent today is unknown, and booking
     // all of it is far worse than missing the part spent before this render.
-    let grown = round4((tick.cost - recorded.unwrap_or(tick.cost)).max(0.0));
+    let grown = (tick.cost - recorded.unwrap_or(tick.cost)).max(0.0);
     let mut today = daily.total.as_f64().unwrap_or(0.0);
     if grown > 0.0 {
-        today = round4(today + grown);
+        // Nine decimals only strip float noise. Rounding each step to a display precision would add up, over the
+        // thousands of renders in a day, into visible cents.
+        today = ((today + grown) * 1e9).round() / 1e9;
         daily.total = number(today);
     }
     if grown > 0.0 || recorded.is_none() {
@@ -385,10 +386,40 @@ mod tests {
             ),
         )
         .unwrap();
-        assert_eq!(show(&sandbox, "sA", Some("p1"), 10.5), "Σ$10.50 · 💰 $2.00");
+        assert_eq!(
+            show(&sandbox, "sA", Some("p1"), 10.5),
+            "Σ$10.50 Δ$0.50 · 💰 $2.00"
+        );
         assert_eq!(
             show(&sandbox, "sA", Some("p1"), 10.75),
-            "Σ$10.75 Δ$0.25 · 💰 $2.25"
+            "Σ$10.75 Δ$0.75 · 💰 $2.25"
+        );
+    }
+
+    #[test]
+    fn first_prompt_counts_from_the_render_before_it() {
+        let sandbox = Sandbox::new("spend-first-prompt", &[]);
+        show(&sandbox, "sA", None, 5.0);
+        assert_eq!(
+            show(&sandbox, "sA", Some("p1"), 5.2),
+            "Σ$5.20 Δ$0.20 · 💰 $0.20"
+        );
+        assert_eq!(
+            show(&sandbox, "sA", Some("p1"), 5.3),
+            "Σ$5.30 Δ$0.30 · 💰 $0.30"
+        );
+    }
+
+    #[test]
+    fn many_small_increments_do_not_drift() {
+        let sandbox = Sandbox::new("spend-drift", &[]);
+        for step in 0..=200_u32 {
+            show(&sandbox, "sA", None, 1.0 + f64::from(step) * 0.010_04);
+        }
+        assert!(
+            (total(&sandbox) - 2.008).abs() < 1e-6,
+            "{}",
+            total(&sandbox)
         );
     }
 

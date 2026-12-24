@@ -155,7 +155,8 @@ impl TryFrom<RawThreshold> for Threshold {
 
     fn try_from(raw: RawThreshold) -> Result<Self, Self::Error> {
         let text = match raw {
-            RawThreshold::Count(tokens) => return Ok(Self::Tokens(tokens)),
+            // Through the same checks as text, so `0` is rejected like `"0"`.
+            RawThreshold::Count(tokens) => tokens.to_string(),
             RawThreshold::Text(text) => text,
         };
         let text = text.trim();
@@ -246,6 +247,9 @@ impl Config {
         if self.refresh_interval == 0 {
             problems.push("refresh_interval must be at least 1 second".to_owned());
         }
+        if self.context.window == Some(0) {
+            problems.push("context.window must be greater than 0".to_owned());
+        }
         for (index, custom) in self.custom.iter().enumerate() {
             if widgets::is_reserved(&custom.id) {
                 problems.push(format!("custom widget id {:?} is a built-in id", custom.id));
@@ -279,6 +283,14 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zero_threshold_and_zero_window_are_refused() {
+        assert!(toml::from_str::<Config>("[context]\ndanger = 0\n").is_err());
+        assert!(toml::from_str::<Config>("[context]\ndanger = 300000\n").is_ok());
+        let config: Config = toml::from_str("[context]\nwindow = 0\n").unwrap();
+        assert_eq!(config.problems(), ["context.window must be greater than 0"]);
+    }
 
     #[test]
     fn default_round_trips_through_toml() {

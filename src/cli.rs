@@ -76,9 +76,17 @@ fn render_stdin(env: &Env) -> ExitCode {
     };
     let loaded = Config::load(&env.config_path);
     let mut lines = vec![render::render(&input, &loaded.config, env, Mode::Live)];
-    if let Some(error) = loaded.error {
-        let first_line = error.lines().next().unwrap_or_default();
-        let notice = format!("⚠ statusrail: {first_line} — using defaults; run `statusrail check`");
+    // A file that does not parse falls back to defaults; one that parses but names a widget that does not exist
+    // renders the rest. Either way the user is told, or a typo would just make a widget vanish.
+    let problem = match &loaded.error {
+        Some(error) => Some(format!(
+            "{} — using defaults",
+            error.lines().next().unwrap_or_default()
+        )),
+        None => loaded.config.problems().into_iter().next(),
+    };
+    if let Some(problem) = problem {
+        let notice = format!("⚠ statusrail: {problem}; run `statusrail check`");
         lines.push(paint(style::DANGER, &notice));
     }
     lines.retain(|line| !line.is_empty());

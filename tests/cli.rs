@@ -150,6 +150,36 @@ fn setup_writes_the_settings_file_it_is_pointed_at() {
 }
 
 #[test]
+fn setup_writes_nothing_when_it_does_not_understand_its_arguments() {
+    let home = Home::new("setup-args").unwrap();
+    let default_settings = home.dir.join("home").join(".claude").join("settings.json");
+    let help = home.run(&["setup", "--help"], "").unwrap();
+    assert!(help.status.success());
+    assert!(text(&help.stdout).contains("--settings <path>"));
+    for args in [
+        &["setup", "--settings=/tmp/x.json"][..],
+        &["setup", "--settings"],
+    ] {
+        let output = home.run(args, "").unwrap();
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+    }
+    assert!(!default_settings.exists());
+}
+
+#[test]
+fn unknown_widget_in_the_layout_renders_the_rest_and_says_so() {
+    let home = Home::new("typo").unwrap();
+    write(&home.config(), "lines = [[\"model\", \"toknes\"]]\n").unwrap();
+    let output = home
+        .run(&[], r#"{"model":{"display_name":"Opus 4.6"}}"#)
+        .unwrap();
+    let stdout = text(&output.stdout);
+    assert!(stdout.contains("Opus 4.6"), "{stdout}");
+    assert!(stdout.contains("\"toknes\""), "{stdout}");
+    assert!(stdout.contains("statusrail check"), "{stdout}");
+}
+
+#[test]
 fn widgets_lists_the_catalog_and_unknown_commands_fail() {
     let home = Home::new("widgets").unwrap();
     let output = home.run(&["widgets"], "").unwrap();

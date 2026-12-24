@@ -108,6 +108,10 @@ when_path = "~/.kube/config"          # show only when this path exists
 Add the id to `lines`. The command runs with `sh -c`, gets the same JSON on stdin that Claude Code gives the status
 line, and may print ANSI colors. `text = "…"` instead of `command` shows fixed text.
 
+The output is cached per session and working directory. `timeout_ms` is enforced by the render that started the
+command: when Claude Code cancels that render the command keeps running until it ends by itself, so give a command
+that talks to the network its own timeout (`curl --max-time 2 …`).
+
 ## What statusrail reads and writes
 
 - Reads: stdin from Claude Code, the session's transcript files, its own config, `git` in the project directory.

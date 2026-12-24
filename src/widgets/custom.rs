@@ -22,7 +22,8 @@ const OUTPUT_LIMIT: u64 = 4096;
 /// The cache file of one custom widget.
 #[derive(Debug, Serialize, Deserialize)]
 struct Cached {
-    /// Hash of the command string that produced `text`, so editing the command in the config invalidates it.
+    /// Hash of the command string and the directory it ran in. Editing the command or moving the session to another
+    /// directory invalidates `text`: a branch name read in one project must not show in the next.
     command: u64,
     /// Epoch seconds of the last run, successful or not.
     at: i64,
@@ -128,7 +129,12 @@ pub fn render(ctx: &Ctx<'_>, widget: &CustomWidget) -> Option<String> {
         return Some(text.clone());
     }
     let command = widget.command.as_deref()?;
-    let key = fnv1a(command);
+    let dir = ctx.input.workspace.current_dir.as_deref().map(Path::new);
+    let dir = dir.filter(|dir| dir.is_dir());
+    let key = fnv1a(&format!(
+        "{command}\0{}",
+        dir.map(|dir| dir.display().to_string()).unwrap_or_default()
+    ));
     let now = ctx.env.now.timestamp();
     // One cache per session: the command reads the session's stdin (its directory, for one), so two sessions in
     // different projects must not show each other's output.
@@ -144,20 +150,14 @@ pub fn render(ctx: &Ctx<'_>, widget: &CustomWidget) -> Option<String> {
             if let Some(text) = fresh(cached.as_ref(), key, widget.ttl, now) {
                 return text;
             }
-            let dir = ctx.input.workspace.current_dir.as_deref().map(Path::new);
             let timeout = Duration::from_millis(widget.timeout_ms);
             let last_good = cached
                 .take()
                 .filter(|cached| cached.command == key)
                 .map(|cached| cached.text);
-            let text = run(
-                command,
-                &ctx.input.raw,
-                dir.filter(|dir| dir.is_dir()),
-                timeout,
-            )
-            .or(last_good)
-            .unwrap_or_default();
+            let text = run(command, &ctx.input.raw, dir, timeout)
+                .or(last_good)
+                .unwrap_or_default();
             *cached = Some(Cached {
                 command: key,
                 at: now,
@@ -228,6 +228,25 @@ mod tests {
             "b must not read a's cached output"
         );
         assert_eq!(show_for(a).as_deref(), Some(a));
+    }
+
+    #[test]
+    fn another_directory_does_not_reuse_or_fall_back_to_this_ones_output() {
+        let sandbox = Sandbox::new("custom-dirs", &[]);
+        let (with, without) = (sandbox.dir.join("with"), sandbox.dir.join("without"));
+        fs::create_dir_all(&with).unwrap();
+        fs::create_dir_all(&without).unwrap();
+        fs::write(with.join("marker"), "here\n").unwrap();
+        let widget = widget("cat marker", 60);
+        let config = Config::default();
+        let show_in = |dir: &Path| {
+            let json =
+                serde_json::json!({ "session_id": "s", "workspace": { "current_dir": dir } });
+            let input = testing::input(&json.to_string());
+            render(&Ctx::new(&input, &config, &sandbox.env), &widget)
+        };
+        assert_eq!(show_in(&with).as_deref(), Some("here"));
+        assert_eq!(show_in(&without), None);
     }
 
     #[test]
