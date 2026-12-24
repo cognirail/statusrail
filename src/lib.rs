@@ -15,5 +15,7 @@ pub mod render;
 pub mod setup;
 pub mod state;
 pub mod style;
+#[cfg(test)]
+pub mod testing;
 pub mod transcript;
 pub mod widgets;

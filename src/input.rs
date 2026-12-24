@@ -35,6 +35,9 @@ pub struct Input {
     pub context_window: ContextWindow,
     #[serde(deserialize_with = "lenient")]
     pub rate_limits: RateLimits,
+    /// The stdin text exactly as received, passed on to custom widget commands.
+    #[serde(skip)]
+    pub raw: String,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -112,7 +115,9 @@ pub struct RateLimit {
 impl Input {
     /// Parses stdin. An empty or malformed payload is an error: the caller prints a one-line fallback.
     pub fn parse(text: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(text)
+        let mut input: Self = serde_json::from_str(text)?;
+        text.clone_into(&mut input.raw);
+        Ok(input)
     }
 }
 
