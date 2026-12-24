@@ -1,9 +1,8 @@
-//! `context` widget: how full the context is, measured against the auto-compact window.
+//! `context` widget: how much of the model's window is in use, and when to compact.
 //!
-//! Claude Code reports `used_percentage` as a share of the auto-compact window, which is usually much smaller than
-//! the model's full window (`context_window_size`). The bar, the percentage and the alert levels follow that share,
-//! so the alert fires before auto-compact does. Claude Code does not report the auto-compact window itself; the
-//! denominator shown is the configured `context.window`, or else inferred by [`infer_window`].
+//! The bar and the figures are measured against the model's full window (`context_window_size`). The alert levels
+//! follow `used_percentage`, which Claude Code reports as a share of the auto-compact window (of the full window when
+//! auto-compact is off), so the alert fires before auto-compact does.
 
 use super::{Ctx, Spec};
 use crate::config::{ContextConfig, Threshold};
@@ -14,14 +13,10 @@ use crate::style;
 pub const SPEC: Spec = Spec {
     id: "context",
     label: "Context",
-    description: "Context in use against the auto-compact window, with a compact hint at the warn and danger thresholds.",
-    sample: "███████░░░ 78%(312K/400K) ⚠ compact soon",
+    description: "Context in use against the model's window, with a compact hint as auto-compact gets close.",
+    sample: "███░░░░░░░ 31%(312K/1M) ⚠ compact soon",
     render: |ctx| Some(render(ctx)),
 };
-
-/// Below this percentage one percentage point is too large a share of the value to infer a window from: the
-/// candidate range is wide enough to hold two equally round sizes (400K and 500K at 6%, 600K and 700K at 9%).
-const MIN_INFERENCE_PERCENT: f64 = 10.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Level {
@@ -54,17 +49,20 @@ fn render(ctx: &Ctx<'_>) -> String {
 }
 
 fn text(window: &ContextWindow, config: &ContextConfig) -> String {
-    let Some(percent) = window.used_percentage else {
+    let Some(compact_percent) = window.used_percentage else {
         let empty = bar(0.0, config.bar_width, Level::Safe);
         return format!("{empty} {}", style::paint(style::DIM, "0%(-/-)"));
     };
     let used = used_tokens(window);
-    let level = level(config, percent, used);
-    let size = config.window.or_else(|| infer_window(used, percent));
+    let level = level(config, compact_percent, used);
     let used_text = format::tokens(used);
-    let figures = match size {
-        Some(size) => format!("{used_text}/{}", format::tokens(size)),
-        None => used_text,
+    let (percent, figures) = match window.context_window_size.filter(|size| *size > 0) {
+        Some(size) => (
+            format::to_f64(used) * 100.0 / format::to_f64(size),
+            // Window sizes are round: `1M`, not `1.0M`.
+            format!("{used_text}/{}", format::tokens(size).replace(".0", "")),
+        ),
+        None => (compact_percent, used_text),
     };
     let figures = format!("{}%({figures})", format::to_u64(percent));
     let hint = level
@@ -97,9 +95,9 @@ fn used_tokens(window: &ContextWindow) -> u64 {
     }
 }
 
-fn level(config: &ContextConfig, percent: f64, used: u64) -> Level {
+fn level(config: &ContextConfig, compact_percent: f64, used: u64) -> Level {
     let reached = |threshold: Threshold| match threshold {
-        Threshold::Percent(limit) => percent >= limit,
+        Threshold::Percent(limit) => compact_percent >= limit,
         Threshold::Tokens(limit) => used >= limit,
     };
     if reached(config.danger) {
@@ -130,47 +128,6 @@ fn bar(percent: f64, width: u8, level: Level) -> String {
     )
 }
 
-/// Guesses the window `percent` was computed against, given the tokens in use.
-///
-/// A whole-number percentage may have been rounded or truncated, so the real window lies between
-/// `used × 100 / (percent + 1)` and `used × 100 / (percent − 0.5)`; a percentage with a fraction was not rounded and
-/// narrows that to `percent ± 0.05`. Window sizes are round numbers (200K, 400K, 1M), so the guess is the number in
-/// that range with the most trailing zeros, at most three significant digits, nearest to `used × 100 / percent` when
-/// several qualify. A range without such a number yields that estimate rounded to three significant digits.
-fn infer_window(used: u64, percent: f64) -> Option<u64> {
-    if used == 0 || percent.is_nan() || percent < MIN_INFERENCE_PERCENT {
-        return None;
-    }
-    let (above, below) = if percent.fract() > 0.0 {
-        (0.05, 0.05)
-    } else {
-        (1.0, 0.5)
-    };
-    let scaled = format::to_f64(used) * 100.0;
-    let low = format::to_u64((scaled / (percent + above)).ceil());
-    let high = format::to_u64((scaled / (percent - below)).floor());
-    let estimate = format::to_u64(scaled / percent);
-    let magnitude = high.checked_ilog10()?;
-    // Steps of 10^magnitude, then two finer ones: multiples of them in range have one, two, three significant digits.
-    let roundest = (magnitude.saturating_sub(2)..=magnitude)
-        .rev()
-        .find_map(|exponent| {
-            let step = 10_u64.checked_pow(exponent)?;
-            (low.div_ceil(step)..=high / step)
-                .map(|multiple| multiple * step)
-                .min_by_key(|candidate| candidate.abs_diff(estimate))
-        });
-    Some(roundest.unwrap_or_else(|| three_significant_digits(estimate)))
-}
-
-fn three_significant_digits(value: u64) -> u64 {
-    let step = value
-        .checked_ilog10()
-        .and_then(|magnitude| 10_u64.checked_pow(magnitude.saturating_sub(2)))
-        .unwrap_or(1);
-    value.saturating_add(step / 2) / step * step
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -181,10 +138,10 @@ mod tests {
         input(&format!(r#"{{"context_window":{json}}}"#)).context_window
     }
 
-    /// A window with `percent` used and `used` input tokens in the latest request.
-    fn at(percent: f64, used: u64) -> ContextWindow {
+    /// A 1M model with `compact_percent` of the auto-compact window and `used` input tokens in use.
+    fn at(compact_percent: f64, used: u64) -> ContextWindow {
         window(&format!(
-            r#"{{"used_percentage":{percent},"current_usage":{{"input_tokens":{used}}}}}"#
+            r#"{{"context_window_size":1000000,"used_percentage":{compact_percent},"current_usage":{{"input_tokens":{used}}}}}"#
         ))
     }
 
@@ -193,34 +150,37 @@ mod tests {
     }
 
     #[test]
-    fn local_sample_shows_the_auto_compact_window_not_the_full_one() {
+    fn local_sample_shows_the_models_full_window() {
         let sandbox = Sandbox::new("context", &[]);
         let input = input(
             r#"{"context_window":{"total_input_tokens":88677,"context_window_size":1000000,"used_percentage":22}}"#,
         );
         let config = Config::default();
         let rendered = render(&Ctx::new(&input, &config, &sandbox.env));
-        assert_eq!(style::strip(&rendered), "██░░░░░░░░ 22%(88K/400K)");
         assert_eq!(
             rendered,
             format!(
-                "{}██{}░░░░░░░░{} {}",
+                "{}{}░░░░░░░░░░{} {}",
                 style::SAFE,
                 style::BAR_EMPTY,
                 style::RESET,
-                style::paint(style::SAFE, "22%(88K/400K)")
+                style::paint(style::SAFE, "9%(88K/1M)")
             )
         );
     }
 
     #[test]
-    fn default_thresholds_switch_at_75_and_90_percent() {
+    fn default_thresholds_follow_the_auto_compact_window() {
         let config = ContextConfig::default();
         let cases = [
-            (74.0, 296_000, "███████░░░ 74%(296K/400K)"),
-            (75.0, 300_000, "▇▇▇▇▇▇▇░░░ 75%(300K/400K) ⚠ compact soon"),
-            (89.0, 356_000, "▇▇▇▇▇▇▇▇░░ 89%(356K/400K) ⚠ compact soon"),
-            (90.0, 360_000, "█████████░ 90%(360K/400K) ⛔ /compact"),
+            // Auto-compact at 400K.
+            (74.0, 296_000, "██░░░░░░░░ 30%(296K/1M)"),
+            (75.0, 300_000, "▇▇▇░░░░░░░ 30%(300K/1M) ⚠ compact soon"),
+            (89.0, 356_000, "▇▇▇░░░░░░░ 36%(356K/1M) ⚠ compact soon"),
+            (90.0, 360_000, "███░░░░░░░ 36%(360K/1M) ⛔ /compact"),
+            // Auto-compact off: the same tokens are a share of the full window.
+            (36.0, 360_000, "███░░░░░░░ 36%(360K/1M)"),
+            (75.0, 750_000, "▇▇▇▇▇▇▇░░░ 75%(750K/1M) ⚠ compact soon"),
         ];
         for (percent, used, expected) in cases {
             assert_eq!(plain(&at(percent, used), &config), expected);
@@ -234,11 +194,11 @@ mod tests {
         assert_eq!(
             warn,
             format!(
-                "{}▇▇▇▇▇▇▇▇{}░░{} {} {}",
+                "{}▇▇▇{}░░░░░░░{} {} {}",
                 style::WARN,
                 style::BAR_EMPTY,
                 style::RESET,
-                style::paint(style::WARN, "80%(320K/400K)"),
+                style::paint(style::WARN, "32%(320K/1M)"),
                 style::paint(style::WARN, "⚠ compact soon")
             )
         );
@@ -272,19 +232,6 @@ mod tests {
     }
 
     #[test]
-    fn configured_window_is_shown_as_is() {
-        let config = ContextConfig {
-            window: Some(350_000),
-            ..ContextConfig::default()
-        };
-        assert_eq!(
-            plain(&at(22.0, 88_677), &config),
-            "██░░░░░░░░ 22%(88K/350K)"
-        );
-        assert_eq!(plain(&at(3.0, 12_000), &config), "░░░░░░░░░░ 3%(12K/350K)");
-    }
-
-    #[test]
     fn missing_percentage_shows_an_empty_bar() {
         let config = ContextConfig::default();
         let rendered = text(&window(r#"{"total_input_tokens":5000}"#), &config);
@@ -293,11 +240,14 @@ mod tests {
     }
 
     #[test]
-    fn small_percentages_omit_the_window() {
+    fn without_a_window_size_the_reported_percentage_stands_alone() {
         let config = ContextConfig::default();
-        assert_eq!(plain(&at(3.0, 12_000), &config), "░░░░░░░░░░ 3%(12K)");
-        assert_eq!(plain(&at(5.0, 1_500), &config), "░░░░░░░░░░ 5%(1.5K)");
-        assert_eq!(plain(&at(22.0, 0), &config), "██░░░░░░░░ 22%(0)");
+        for size in ["", r#""context_window_size":0,"#] {
+            let window = window(&format!(
+                r#"{{{size}"used_percentage":22,"current_usage":{{"input_tokens":12000}}}}"#
+            ));
+            assert_eq!(plain(&window, &config), "██░░░░░░░░ 22%(12K)");
+        }
     }
 
     #[test]
@@ -329,80 +279,5 @@ mod tests {
         assert_eq!(cells(f64::NAN, 4), "░░░░");
         assert_eq!(cells(50.0, 5), "██░░░");
         assert_eq!(cells(50.0, 0), "");
-    }
-
-    #[test]
-    fn inference_picks_the_roundest_number_in_range() {
-        // [385.5K, 412.4K] holds one number with a single significant digit.
-        assert_eq!(infer_window(88_677, 22.0), Some(400_000));
-        // [909K, 1.05M]: 1M has more trailing zeros than any multiple of 100K.
-        assert_eq!(infer_window(100_000, 10.0), Some(1_000_000));
-        // [318K, 368K] holds no single-digit number; of 320K..360K the estimate 350K itself is nearest.
-        assert_eq!(infer_window(35_000, 10.0), Some(350_000));
-        // A percentage with a fraction was not rounded: [349.2K, 350.8K].
-        assert_eq!(infer_window(77_700, 22.2), Some(350_000));
-        // [124015, 124138] has no number of three significant digits; the estimate 124076 is rounded instead.
-        assert_eq!(infer_window(123_456, 99.5), Some(124_000));
-    }
-
-    #[test]
-    fn inference_declines_without_enough_signal() {
-        assert_eq!(infer_window(12_000, 5.0), None);
-        assert_eq!(infer_window(12_000, 9.9), None);
-        // At 6% the range [394K, 502K] holds 400K and 500K alike, so nothing is guessed.
-        assert_eq!(infer_window(27_600, 6.0), None);
-        assert_eq!(infer_window(0, 50.0), None);
-        assert_eq!(infer_window(1, 500.0), None);
-        assert_eq!(infer_window(1000, f64::NAN), None);
-        assert_eq!(infer_window(1000, f64::INFINITY), None);
-        assert!(infer_window(u64::MAX, 10.0).is_some(), "no overflow");
-    }
-
-    #[derive(Debug, Clone, Copy)]
-    enum Reporting {
-        Rounded,
-        Truncated,
-    }
-
-    fn reported_percent(used: u64, window: u64, reporting: Reporting) -> u64 {
-        match reporting {
-            Reporting::Truncated => used * 100 / window,
-            Reporting::Rounded => (used * 200 + window) / (window * 2),
-        }
-    }
-
-    /// The lowest percentage from which every token count is traced back to `window`, checked for each token count
-    /// up to a full window.
-    fn reliable_from(window: u64, reporting: Reporting) -> u64 {
-        let lowest = format::to_u64(MIN_INFERENCE_PERCENT);
-        let highest_miss = (1..=window)
-            .filter_map(|used| {
-                let percent = reported_percent(used, window, reporting);
-                let inferred = infer_window(used, format::to_f64(percent));
-                (percent >= lowest && inferred != Some(window)).then_some(percent)
-            })
-            .max();
-        highest_miss.map_or(lowest, |percent| percent + 1)
-    }
-
-    #[test]
-    fn real_windows_are_recovered_from_these_percentages_on() {
-        // 10 is the lowest percentage inference runs at; the common round windows are right from there on. A window
-        // with fewer trailing zeros needs a narrower range: below these percentages 350K is mistaken for 340K or
-        // 360K, which `context.window` overrides.
-        let expected = [
-            (200_000, 10, 10),
-            (400_000, 10, 10),
-            (1_000_000, 10, 10),
-            (350_000, 36, 53),
-        ];
-        let measured = expected.map(|(window, _, _)| {
-            (
-                window,
-                reliable_from(window, Reporting::Rounded),
-                reliable_from(window, Reporting::Truncated),
-            )
-        });
-        assert_eq!(measured, expected, "(window, rounded, truncated)");
     }
 }

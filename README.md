@@ -3,10 +3,11 @@
 A status line for [Claude Code](https://code.claude.com/docs/en/statusline) that is fast, driven by one config
 file, and counts subagents correctly.
 
-![The status line in three states: normal, 78% of the auto-compact window with "compact soon", and 93% with "/compact"](docs/statusline.png)
+![The status line on a 1M model in three states: normal, 312K with "compact soon", and 372K with "/compact"](docs/statusline.png)
 
-- **Context against the auto-compact window.** A 1M-token model auto-compacts at 400K by default. The bar, the
-  percentage and the alerts follow that window, so the red alert arrives before the compaction, not after.
+- **A warning before auto-compact.** The bar and the figures show the model's full window. The alerts follow the
+  auto-compact window: a 1M model that auto-compacts at 400K turns yellow at 300K and red at 360K. With auto-compact
+  off, the same thresholds apply to the full window.
 - **Subagent tokens and cost.** Session cost includes subagents. Token totals are read from the main transcript and
   every subagent transcript, each API message counted once (a transcript repeats a message on several lines, and a
   forked subagent starts with a copy of its parent's message).
@@ -57,7 +58,6 @@ lines = [
 warn = "75%"                  # share of the auto-compact window, or a token count: 300000, "300K"
 danger = "90%"
 bar_width = 10
-# window = 400000             # auto-compact window; inferred from Claude Code's data when unset
 
 [tokens]
 sub_label = "sub"
@@ -73,7 +73,7 @@ keep_days = 7
 | id | shows |
 | --- | --- |
 | `project` | folder and git branch, `*` when there are uncommitted changes |
-| `context` | context in use against the auto-compact window; `⚠ compact soon` at `warn`, `⛔ /compact` at `danger` |
+| `context` | context in use against the model's full window; `⚠ compact soon` at `warn`, `⛔ /compact` at `danger` |
 | `duration` | session wall-clock time |
 | `tasks` | completed / total tasks |
 | `model` | model and reasoning effort |

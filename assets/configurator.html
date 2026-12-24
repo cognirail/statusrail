@@ -259,12 +259,6 @@
           <input id="bar-width" type="number" min="0" max="255" step="1" inputmode="numeric" data-path="context.bar_width">
           <p class="error" data-error-for="context.bar_width"></p>
         </div>
-        <div class="field">
-          <label for="window" data-t="windowLabel">Auto-compact window (tokens)</label>
-          <input id="window" type="number" min="1" step="1" inputmode="numeric" placeholder="auto" data-t-placeholder="windowPlaceholder" data-path="context.window">
-          <p class="error" data-error-for="context.window"></p>
-          <p class="hint" data-t="windowHint">Leave empty to infer it from the session.</p>
-        </div>
       </fieldset>
       <fieldset class="group">
         <legend data-t="tokensLegend">Tokens widget</legend>
@@ -315,7 +309,6 @@ const EN = {
   whatWarn: 'Warn threshold',
   whatDanger: 'Danger threshold',
   whatBarWidth: 'Progress bar width',
-  whatWindow: 'Auto-compact window',
   whatRefresh: 'Refresh interval',
   whatKeepDays: 'Days to keep baselines',
   whatTtl: 'Cache time of {id}',
@@ -420,9 +413,6 @@ const ZH = {
   dangerUnitLabel: '危险阈值的单位',
   dangerHint: '达到后变红，并显示 <code>/compact</code> 命令。',
   barWidthLabel: '进度条宽度（字符数）',
-  windowLabel: '自动压缩窗口（token 数）',
-  windowPlaceholder: '自动',
-  windowHint: '留空则根据会话数据推断。',
   tokensLegend: 'Token 组件',
   subLabel: 'subagent 标签',
   subHint: '显示在 subagent 合计之前，例如 <code>tok 24.9M +sub 7.6M</code>。',
@@ -442,7 +432,6 @@ const ZH = {
   whatWarn: '提醒阈值',
   whatDanger: '危险阈值',
   whatBarWidth: '进度条宽度',
-  whatWindow: '自动压缩窗口',
   whatRefresh: '刷新间隔',
   whatKeepDays: '基线保留天数',
   whatTtl: '{id} 的缓存时间',
@@ -517,7 +506,7 @@ const ZH = {
    server's English. */
 const ZH_WIDGETS = {
   project: ['项目', '目录名和 git 分支；已跟踪的文件与上次提交不同时带 *。不在 git 仓库里时只显示目录名。'],
-  context: ['上下文', '已用上下文占自动压缩窗口的比例，达到提醒和危险阈值时提示压缩。'],
+  context: ['上下文', '已用上下文占模型上限的比例；接近自动压缩时提示压缩。'],
   duration: ['时长', '会话开始以来经过的时间。'],
   tasks: ['任务', '会话任务列表里的已完成数和总数。没有任务时隐藏。'],
   model: ['模型', '模型名称和推理强度。Opus、Sonnet、Haiku 缩写为系列名加版本号。'],
@@ -546,7 +535,7 @@ function msg(key, values) {
   return text;
 }
 
-/* Writes the current language into the markup: `data-t` elements and `data-t-<attribute>` attributes. Their values
+/* Writes the current language into the markup: `data-t` elements and `data-t-aria-label` labels. Their values
    are constants from the tables above, so setting them as markup is safe. */
 function applyLanguage() {
   document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
@@ -554,12 +543,10 @@ function applyLanguage() {
     EN[node.dataset.t] ??= node.innerHTML;
     node.innerHTML = msg(node.dataset.t);
   }
-  for (const attribute of ['aria-label', 'placeholder']) {
-    for (const node of document.querySelectorAll(`[data-t-${attribute}]`)) {
-      const key = node.getAttribute(`data-t-${attribute}`);
-      EN[key] ??= node.getAttribute(attribute);
-      node.setAttribute(attribute, msg(key));
-    }
+  for (const node of document.querySelectorAll('[data-t-aria-label]')) {
+    const key = node.getAttribute('data-t-aria-label');
+    EN[key] ??= node.getAttribute('aria-label');
+    node.setAttribute('aria-label', msg(key));
   }
   const other = $('language');
   other.textContent = language === 'zh' ? 'English' : '中文';
@@ -626,7 +613,6 @@ function modelFromConfig(config) {
       warn: threshold(config.context.warn),
       danger: threshold(config.context.danger),
       bar_width: String(config.context.bar_width),
-      window: config.context.window == null ? '' : String(config.context.window),
     },
     tokens: { sub_label: config.tokens.sub_label },
     spend: { keep_days: String(config.spend.keep_days) },
@@ -671,10 +657,6 @@ function configFromModel(model) {
     danger: threshold('context.danger.value', model.context.danger, msg('whatDanger')),
     bar_width: whole('context.bar_width', model.context.bar_width, 0, 255, msg('whatBarWidth')),
   };
-  // `window` is optional in the struct and must be absent, not null, when empty.
-  if (String(model.context.window).trim() !== '') {
-    context.window = whole('context.window', model.context.window, 1, Infinity, msg('whatWindow'));
-  }
   const custom = model.custom.map((widget) => {
     const base = `custom.${widget.key}`;
     const entry = { id: widget.id.trim() };

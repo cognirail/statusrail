@@ -1,7 +1,7 @@
 {
   "name": "statusrail",
   "version": "0.1.0",
-  "description": "A fast, config-driven status line for Claude Code: context against the auto-compact window, tokens and cost with subagents counted once, rate limits, and a drag-and-drop layout editor.",
+  "description": "A fast, config-driven status line for Claude Code: context in use with a warning before auto-compact, tokens and cost with subagents counted once, rate limits, and a drag-and-drop layout editor.",
   "author": { "name": "cognirail" },
   "repository": "https://github.com/cognirail/statusrail",
   "license": "MIT"

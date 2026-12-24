@@ -556,7 +556,7 @@ mod tests {
         let sandbox = Sandbox::new("configure-save", &[]);
         let site = site(&sandbox);
         let config = json!({"refresh_interval": 2, "lines": [["model", "note"], ["context"]],
-            "context": {"warn": "60%", "danger": 350_000, "window": 400_000},
+            "context": {"warn": "60%", "danger": 350_000},
             "custom": [{"id": "note", "text": "hi", "ttl": 5, "timeout_ms": 250}]});
         let response = respond(&site, &api("POST", "/api/save", &json!({"config": config})));
         assert_eq!(response.status, 200, "{}", response.body);

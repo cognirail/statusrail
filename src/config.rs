@@ -53,9 +53,6 @@ pub struct ContextConfig {
     /// Red from here on, with the `/compact` command.
     pub danger: Threshold,
     pub bar_width: u8,
-    /// The auto-compact window in tokens, for the `used/window` figure. Unset: inferred from stdin.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub window: Option<u64>,
 }
 
 impl Default for ContextConfig {
@@ -64,7 +61,6 @@ impl Default for ContextConfig {
             warn: Threshold::Percent(75.0),
             danger: Threshold::Percent(90.0),
             bar_width: 10,
-            window: None,
         }
     }
 }
@@ -126,7 +122,8 @@ fn default_timeout_ms() -> u64 {
     1000
 }
 
-/// A context alert threshold: a share of the auto-compact window (`"75%"`) or a token count (`300000`, `"300K"`).
+/// A context alert threshold: a share of the auto-compact window, or of the full window when auto-compact is off
+/// (`"75%"`), or a token count (`300000`, `"300K"`).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "RawThreshold", into = "RawThreshold")]
 pub enum Threshold {
@@ -247,9 +244,6 @@ impl Config {
         if self.refresh_interval == 0 {
             problems.push("refresh_interval must be at least 1 second".to_owned());
         }
-        if self.context.window == Some(0) {
-            problems.push("context.window must be greater than 0".to_owned());
-        }
         for (index, custom) in self.custom.iter().enumerate() {
             if widgets::is_reserved(&custom.id) {
                 problems.push(format!("custom widget id {:?} is a built-in id", custom.id));
@@ -285,11 +279,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn zero_threshold_and_zero_window_are_refused() {
+    fn zero_threshold_is_refused() {
         assert!(toml::from_str::<Config>("[context]\ndanger = 0\n").is_err());
         assert!(toml::from_str::<Config>("[context]\ndanger = 300000\n").is_ok());
-        let config: Config = toml::from_str("[context]\nwindow = 0\n").unwrap();
-        assert_eq!(config.problems(), ["context.window must be greater than 0"]);
     }
 
     #[test]
