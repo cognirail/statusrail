@@ -116,7 +116,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
         id: integrations::SLOT,
         label: "Detected tools",
         description: "Every integration that is detected on this machine and not placed elsewhere in the layout.",
-        sample: "ᓏ 12.4K · 310K",
+        sample: "ᓏ 5 · 9",
         kind: "slot",
     });
     let detected = integrations::ALL

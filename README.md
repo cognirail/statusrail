@@ -86,7 +86,7 @@ An integration is a widget for another tool that appears only when that tool is 
 
 | id | tool | detected by |
 | --- | --- | --- |
-| `ponytail` | [ponytail](https://github.com/DietrichGebert/ponytail) token savings | `~/.config/ponytail/band/*.csv` |
+| `ponytail` | [ponytail](https://github.com/DietrichGebert/ponytail): definitions reused instead of new code, this session · today | `~/.config/ponytail/band/*.csv` |
 
 Put `integrations` in a line to show whatever is detected, or an integration's id to pin its position.
 
