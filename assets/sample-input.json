@@ -1,0 +1,48 @@
+{
+  "session_id": "sample-0b7e4c1a-preview",
+  "prompt_id": "sample-prompt-12",
+  "session_name": "retry-queue-backoff",
+  "version": "2.1.118",
+  "cwd": "/Users/you/code/acme-api",
+  "model": {
+    "id": "claude-opus-5-6",
+    "display_name": "Opus 5.6"
+  },
+  "workspace": {
+    "current_dir": "/Users/you/code/acme-api",
+    "project_dir": "/Users/you/code/acme-api"
+  },
+  "effort": {
+    "level": "high"
+  },
+  "cost": {
+    "total_cost_usd": 4.37,
+    "total_duration_ms": 4335000,
+    "total_api_duration_ms": 1208000,
+    "total_lines_added": 412,
+    "total_lines_removed": 96
+  },
+  "context_window": {
+    "total_input_tokens": 1284300,
+    "total_output_tokens": 46200,
+    "context_window_size": 1000000,
+    "used_percentage": 62.6,
+    "remaining_percentage": 37.4,
+    "current_usage": {
+      "input_tokens": 3210,
+      "output_tokens": 1840,
+      "cache_creation_input_tokens": 16900,
+      "cache_read_input_tokens": 228400
+    }
+  },
+  "rate_limits": {
+    "five_hour": {
+      "used_percentage": 41.0,
+      "resets_at": 1798110780
+    },
+    "seven_day": {
+      "used_percentage": 23.5,
+      "resets_at": 1798380000
+    }
+  }
+}

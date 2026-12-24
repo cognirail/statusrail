@@ -1,0 +1,1145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>statusrail configure</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    /* Tokyo Night, the palette the status line itself is painted in (src/style.rs). */
+    --bg: #1a1b26;
+    --bg-terminal: #16161e;
+    --raise: #24283b;
+    --line: #2f354f;
+    --line-strong: #414868;
+    --text: #c0caf5;
+    --muted: #a9b1d6;
+    --faint: #8089b3;
+    --decor: #565f89;
+    --blue: #7aa2f7;
+    --cyan: #7dcfff;
+    --green: #9ece6a;
+    --yellow: #e0af68;
+    --orange: #ff9e64;
+    --red: #f7768e;
+    --purple: #bb9af7;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", "Helvetica Neue", sans-serif;
+    --gap: 22px;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--text); font: 14px/1.5 var(--sans); }
+  h1, h2, h3, p, ol, ul, fieldset { margin: 0; padding: 0; }
+  fieldset { border: 0; min-width: 0; }
+  ol, ul { list-style: none; }
+  code, kbd { font-family: var(--mono); font-size: 0.93em; }
+  kbd { padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+  /* Top: command name, file, save state, actions; the preview stays in view below it. */
+  .top { background: var(--bg); border-bottom: 1px solid var(--line); }
+  @media (min-height: 720px) { .top { position: sticky; top: 0; z-index: 5; } }
+  .bar, .preview, main, .notices { max-width: 1480px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-top: 12px; padding-bottom: 10px; }
+  h1 { font: 600 15px/1.4 var(--mono); color: var(--muted); }
+  h1 b { color: var(--text); font-weight: 600; }
+  .path { color: var(--faint); min-width: 0; overflow-wrap: anywhere; }
+  .path code { color: var(--muted); }
+  .bar-end { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; min-width: 0; }
+  #save-state { color: var(--faint); overflow-wrap: anywhere; }
+  #save-state[data-state="dirty"] { color: var(--orange); }
+  #save-state[data-state="dirty"]::before { content: "● "; }
+  #save-state[data-state="saved"] { color: var(--green); }
+  .actions { display: flex; gap: 8px; }
+
+  button { font: inherit; }
+  .btn { color: var(--text); background: transparent; border: 1px solid var(--line-strong); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  .btn:hover { background: var(--raise); }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: var(--bg-terminal); font-weight: 600; }
+  .btn.primary:hover { background: #9bb8fa; }
+  .btn.quiet { border-color: transparent; color: var(--muted); padding-left: 8px; padding-right: 8px; }
+  .btn.quiet:hover { color: var(--red); }
+
+  .preview { padding-bottom: 14px; }
+  .terminal { background: var(--bg-terminal); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px 12px; font: 13.5px/1.6 var(--mono); overflow-x: auto; }
+  .prompt { border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; color: var(--decor); margin-bottom: 8px; min-width: 320px; }
+  .prompt i { display: inline-block; width: 0.6em; height: 1.1em; margin-left: 0.5em; vertical-align: text-bottom; background: var(--decor); }
+  #preview { margin: 0; padding: 0 11px; font: inherit; white-space: pre; min-height: 1.6em; }
+  #preview.stale { opacity: 0.45; }
+  #preview .dim { opacity: 0.55; }
+  .preview .hint { margin-top: 6px; max-width: none; }
+
+  .notices:not(:empty) { padding-top: 16px; display: grid; gap: 8px; }
+  .notice { border: 1px solid var(--line-strong); border-left: 3px solid var(--blue); border-radius: 6px; padding: 8px 12px; background: var(--raise); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .notice.error { border-left-color: var(--red); }
+  .notice.warn { border-left-color: var(--yellow); }
+  .notice ul { list-style: disc; padding-left: 18px; flex-basis: 100%; font-family: var(--mono); font-size: 13px; }
+  .notice p { flex: 1 1 320px; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px 40px; padding-top: 22px; padding-bottom: 72px; align-items: start; }
+  @media (max-width: 1099px) { main { grid-template-columns: minmax(0, 1fr); } }
+  section + section { margin-top: 32px; }
+  h2 { font: 600 15px/1.4 var(--sans); }
+  h3 { font: 600 13px/1.4 var(--sans); color: var(--muted); margin: 18px 0 6px; }
+  .hint { color: var(--faint); font-size: 13px; max-width: 76ch; }
+  .error { color: var(--red); font-size: 13px; }
+  .error:empty { display: none; }
+
+  /* Layout editor: each line is a rail; the chips on it are joined by the configured separator, like the output. */
+  /* Fixed height: it changes as the pointer moves over chips, and must not move those chips from under the pointer. */
+  #detail { height: 4.5em; margin: 6px 0 8px; color: var(--muted); max-width: 86ch; overflow: hidden; }
+  #detail b { color: var(--text); font: 600 13px var(--mono); }
+  #detail .what { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #detail .example { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #detail code { color: var(--faint); white-space: pre; }
+  .rail-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+  .rail-number { font: 13px var(--mono); color: var(--decor); text-align: right; }
+  .rail, .pool { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px var(--gap); min-height: 50px; padding: 9px 10px; border-radius: 6px; }
+  .rail.drop-over, .pool.drop-over { background: rgba(122, 162, 247, 0.08); }
+  .rail-empty, .pool-empty { color: var(--faint); font-size: 13px; }
+  .rail-tools { display: flex; gap: 2px; }
+  .tool { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; font: 14px/1 var(--mono); }
+  .tool:hover:not(:disabled) { background: var(--raise); color: var(--text); }
+  .tool:disabled { color: var(--line-strong); cursor: default; }
+  .pool { border: 1px dashed var(--line-strong); }
+
+  .chip { position: relative; display: inline-flex; align-items: baseline; gap: 8px; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--raise); color: var(--text); font: 13px/1.5 var(--mono); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .chip:hover { border-color: var(--faint); }
+  .chip:focus-visible { border-color: var(--cyan); }
+  .chip-tag { font: 11.5px/1 var(--sans); color: var(--faint); }
+  .chip[data-kind="integration"] { border-style: dashed; border-color: var(--purple); }
+  .chip[data-kind="integration"] .chip-tag { color: var(--purple); }
+  .chip[data-kind="slot"] { border-style: dashed; border-color: var(--cyan); }
+  .chip[data-kind="slot"] .chip-tag { color: var(--cyan); }
+  .chip[data-kind="custom"] { border-color: var(--orange); }
+  .chip[data-kind="custom"] .chip-tag { color: var(--orange); }
+  .chip[data-kind="unknown"] { border-color: var(--red); color: var(--red); }
+  .chip[data-kind="unknown"] .chip-tag { color: var(--red); }
+  /* Trails each chip but the last, so on a wrapped rail it ends a row instead of hanging in the left gutter. */
+  .rail .chip:not(:last-of-type)::after { content: var(--separator, "│"); position: absolute; right: calc(var(--gap) / -2 - 1px); transform: translateX(50%); color: var(--decor); pointer-events: none; white-space: pre; }
+  .chip.drag-source { opacity: 0.35; }
+  /* Translucent, so the insertion mark stays visible under the chip being carried. */
+  .chip.ghost { position: fixed; z-index: 20; margin: 0; pointer-events: none; cursor: grabbing; border-color: var(--blue); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); opacity: 0.8; }
+  .chip.ghost::after { content: none !important; }
+  .caret { position: absolute; width: 3px; margin: -5px 0; padding: 5px 0; box-sizing: content-box; border-radius: 2px; background: var(--cyan); pointer-events: none; z-index: 21; }
+  body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+  .below-rails { margin-top: 10px; }
+
+  /* Forms */
+  .group + .group { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+  /* Floated so the legend sits inside the group instead of on its top border. */
+  legend { float: left; width: 100%; padding: 0; margin-bottom: 10px; font: 600 13px/1.4 var(--sans); color: var(--muted); }
+  legend + * { clear: both; }
+  .field { margin-top: 12px; }
+  .field > label, .field > .label { display: block; margin-bottom: 4px; }
+  .field .hint { margin-top: 4px; }
+  input, select { font: 14px/1.4 var(--sans); color: var(--text); background: var(--bg-terminal); border: 1px solid var(--line-strong); border-radius: 6px; padding: 5px 8px; }
+  input.mono { font-family: var(--mono); font-size: 13px; }
+  input[type="number"] { width: 110px; }
+  input[type="text"] { width: 100%; max-width: 440px; }
+  input.short { width: 110px; }
+  input::placeholder { color: var(--decor); opacity: 1; }
+  input[aria-invalid="true"] { border-color: var(--red); }
+  input[type="radio"] { accent-color: var(--blue); }
+  .pair { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .custom-row { border-top: 1px solid var(--line); padding: 4px 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 18px; align-items: start; }
+  .custom-row .wide { grid-column: 1 / -1; }
+  .custom-row input[type="text"] { max-width: none; }
+  .custom-row .wide input[type="text"] { max-width: 760px; }
+  .mode { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .mode label { display: inline-flex; align-items: center; gap: 6px; }
+  .row-end { display: flex; justify-content: flex-end; }
+  .caution { color: var(--yellow); }
+
+  .stopped-message { max-width: 60ch; margin: 18vh auto 0; padding: 0 24px; }
+  .stopped-message h2 { font-size: 18px; margin-bottom: 8px; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <header class="bar">
+      <h1><b>statusrail</b> configure</h1>
+      <p class="path">Editing <code id="config-path">…</code></p>
+      <div class="bar-end">
+        <p id="save-state" role="status"></p>
+        <div class="actions">
+          <button type="button" class="btn" id="restore">Restore defaults</button>
+          <button type="button" class="btn primary" id="save">Save</button>
+          <button type="button" class="btn" id="done">Done</button>
+        </div>
+      </div>
+    </header>
+    <section class="preview" aria-labelledby="preview-heading">
+      <h2 id="preview-heading" class="sr-only">Preview</h2>
+      <div class="terminal">
+        <div class="prompt" aria-hidden="true">&gt;<i></i></div>
+        <pre id="preview" aria-label="Status line preview" tabindex="0"></pre>
+      </div>
+      <p class="hint">Preview of a sample session. Dimmed parts are placeholders for widgets that have nothing to show for the sample; custom commands are never run here.</p>
+    </section>
+  </div>
+
+  <div class="notices" id="notices" aria-live="polite"></div>
+
+  <main>
+    <div>
+      <section aria-labelledby="layout-heading" id="layout">
+        <h2 id="layout-heading">Layout</h2>
+        <p class="hint">Drag a widget to reorder it, move it to another line, or drop it under Unused. With the keyboard: focus a widget, then <kbd>←</kbd> <kbd>→</kbd> reorder, <kbd>↑</kbd> <kbd>↓</kbd> change line, <kbd>Delete</kbd> removes.</p>
+        <p id="detail"></p>
+        <ol id="rails"></ol>
+        <p class="below-rails"><button type="button" class="btn" id="add-line">Add line</button></p>
+        <h3 id="pool-heading">Unused</h3>
+        <div class="pool" id="pool" data-drop="pool" role="group" aria-labelledby="pool-heading"></div>
+        <p class="hint below-rails">Click an unused widget to add it to the last line. Dashed widgets belong to other tools and appear in the status line only when that tool is detected on this machine. “Detected tools” stands for all of them that you have not placed yourself.</p>
+      </section>
+
+      <section aria-labelledby="custom-heading">
+        <h2 id="custom-heading">Custom widgets</h2>
+        <p class="hint">Your own text or the first line of a command's output. A new widget lands under Unused; drag it into a line.</p>
+        <ol id="custom-list"></ol>
+        <p class="below-rails"><button type="button" class="btn" id="add-custom">Add custom widget</button></p>
+      </section>
+    </div>
+
+    <section aria-labelledby="settings-heading">
+      <h2 id="settings-heading">Settings</h2>
+      <fieldset class="group">
+        <legend>General</legend>
+        <div class="field">
+          <label for="refresh">Refresh interval (seconds)</label>
+          <input id="refresh" type="number" min="1" step="1" inputmode="numeric" data-path="refresh_interval">
+          <p class="error" data-error-for="refresh_interval"></p>
+          <p class="hint">Re-renders on a timer, so cost and tokens keep moving while only subagents are working. Claude Code picks up a new value after you run <code>statusrail setup</code>.</p>
+        </div>
+        <div class="field">
+          <label for="separator">Separator</label>
+          <input id="separator" type="text" class="mono short" data-path="separator" spellcheck="false" autocomplete="off">
+          <p class="hint">Printed between widgets. Spaces count.</p>
+        </div>
+      </fieldset>
+      <fieldset class="group">
+        <legend>Context widget</legend>
+        <div class="field">
+          <label for="warn">Warn at</label>
+          <div class="pair">
+            <input id="warn" type="number" min="0" step="any" inputmode="decimal" data-path="context.warn.value">
+            <select aria-label="Warn threshold unit" data-path="context.warn.unit">
+              <option value="percent">% of the auto-compact window</option>
+              <option value="tokens">tokens</option>
+            </select>
+          </div>
+          <p class="error" data-error-for="context.warn.value"></p>
+          <p class="hint">Turns yellow and suggests compacting soon.</p>
+        </div>
+        <div class="field">
+          <label for="danger">Danger at</label>
+          <div class="pair">
+            <input id="danger" type="number" min="0" step="any" inputmode="decimal" data-path="context.danger.value">
+            <select aria-label="Danger threshold unit" data-path="context.danger.unit">
+              <option value="percent">% of the auto-compact window</option>
+              <option value="tokens">tokens</option>
+            </select>
+          </div>
+          <p class="error" data-error-for="context.danger.value"></p>
+          <p class="hint">Turns red and shows the <code>/compact</code> command.</p>
+        </div>
+        <div class="field">
+          <label for="bar-width">Progress bar width (characters)</label>
+          <input id="bar-width" type="number" min="0" max="255" step="1" inputmode="numeric" data-path="context.bar_width">
+          <p class="error" data-error-for="context.bar_width"></p>
+        </div>
+        <div class="field">
+          <label for="window">Auto-compact window (tokens)</label>
+          <input id="window" type="number" min="1" step="1" inputmode="numeric" placeholder="auto" data-path="context.window">
+          <p class="error" data-error-for="context.window"></p>
+          <p class="hint">Leave empty to infer it from the session.</p>
+        </div>
+      </fieldset>
+      <fieldset class="group">
+        <legend>Tokens widget</legend>
+        <div class="field">
+          <label for="sub-label">Subagent label</label>
+          <input id="sub-label" type="text" class="mono short" data-path="tokens.sub_label" spellcheck="false" autocomplete="off">
+          <p class="hint">Goes in front of the subagent total, as in <code>tok 24.9M +sub 7.6M</code>.</p>
+        </div>
+      </fieldset>
+      <fieldset class="group">
+        <legend>Spend widget</legend>
+        <div class="field">
+          <label for="keep-days">Keep session baselines for (days)</label>
+          <input id="keep-days" type="number" min="0" step="1" inputmode="numeric" data-path="spend.keep_days">
+          <p class="error" data-error-for="spend.keep_days"></p>
+          <p class="hint">Per-session cost baselines older than this are dropped.</p>
+        </div>
+      </fieldset>
+    </section>
+  </main>
+</div>
+<div id="stopped" class="stopped-message" hidden>
+  <h2 id="stopped-title"></h2>
+  <p id="stopped-text"></p>
+</div>
+<div id="announce" class="sr-only" aria-live="assertive"></div>
+
+<script>
+'use strict';
+
+const TOKEN = new URLSearchParams(location.search).get('t') || '';
+const $ = (id) => document.getElementById(id);
+const KIND_TAG = { integration: 'if detected', custom: 'custom', unknown: 'unknown' };
+/* A layout entry that starts with this points at a custom widget by its row key instead of its id, so the chip
+   follows the widget while its id is being typed and can never merge with another widget's id on the way. */
+const REF = '\u0001';
+const refOf = (widget) => `${REF}${widget.key}`;
+const DETAIL_DEFAULT = 'Point at or focus a widget to see what it shows.';
+
+const state = {
+  catalog: [],
+  defaults: null,
+  model: null,
+  savedJson: null,     // JSON of the config as last saved or loaded; null when the file could not be read
+  savedPath: '',
+  loadError: '',
+  problems: [],        // from the server, for the config last previewed
+  requestError: '',    // a failed preview or save
+  flash: null,         // { text, actions: [{ label, run, primary }] }
+  fieldErrors: [],
+  stopped: false,
+};
+let nextKey = 1;
+
+class ServerGone extends Error {}
+
+async function api(method, path, body) {
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: { 'X-Statusrail-Token': TOKEN, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ServerGone();
+  }
+  let data = {};
+  try { data = await response.json(); } catch { /* an empty or non-JSON body leaves data empty */ }
+  return { status: response.status, data };
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/* ---------- model <-> config ---------- */
+
+function modelFromConfig(config) {
+  const threshold = (raw) => (typeof raw === 'string' && raw.trim().endsWith('%')
+    ? { value: raw.trim().slice(0, -1), unit: 'percent' }
+    : { value: String(raw), unit: 'tokens' });
+  return {
+    refresh_interval: String(config.refresh_interval),
+    separator: config.separator,
+    lines: config.lines.map((line) => [...line]),
+    context: {
+      warn: threshold(config.context.warn),
+      danger: threshold(config.context.danger),
+      bar_width: String(config.context.bar_width),
+      window: config.context.window == null ? '' : String(config.context.window),
+    },
+    tokens: { sub_label: config.tokens.sub_label },
+    spend: { keep_days: String(config.spend.keep_days) },
+    custom: config.custom.map((widget) => ({
+      key: nextKey++,
+      id: widget.id,
+      mode: widget.text == null && widget.command != null ? 'command' : 'text',
+      text: widget.text ?? '',
+      command: widget.command ?? '',
+      ttl: String(widget.ttl),
+      timeout_ms: String(widget.timeout_ms),
+      when_path: widget.when_path ?? '',
+    })),
+  };
+}
+
+/* The config as the server's struct expects it, plus what in the form cannot be expressed in that struct. */
+function configFromModel(model) {
+  const errors = [];
+  const whole = (path, raw, min, max, what) => {
+    const text = String(raw).trim();
+    const number = Number(text);
+    if (text === '' || !Number.isSafeInteger(number) || number < min || number > max) {
+      const range = max === Infinity ? `${min} or more` : `from ${min} to ${max}`;
+      errors.push({ path, message: `${what} must be a whole number, ${range}.` });
+      return min;
+    }
+    return number;
+  };
+  const threshold = (path, entry, what) => {
+    if (entry.unit === 'tokens') return whole(path, entry.value, 1, Infinity, `${what} (tokens)`);
+    const text = String(entry.value).trim();
+    const number = Number(text);
+    if (text === '' || !(number > 0 && number <= 100)) {
+      errors.push({ path, message: `${what} must be above 0 and at most 100 percent.` });
+      return '1%';
+    }
+    return `${number}%`;
+  };
+  const context = {
+    warn: threshold('context.warn.value', model.context.warn, 'Warn threshold'),
+    danger: threshold('context.danger.value', model.context.danger, 'Danger threshold'),
+    bar_width: whole('context.bar_width', model.context.bar_width, 0, 255, 'Progress bar width'),
+  };
+  // `window` is optional in the struct and must be absent, not null, when empty.
+  if (String(model.context.window).trim() !== '') {
+    context.window = whole('context.window', model.context.window, 1, Infinity, 'Auto-compact window');
+  }
+  const custom = model.custom.map((widget) => {
+    const base = `custom.${widget.key}`;
+    const entry = { id: widget.id.trim() };
+    if (entry.id === '') errors.push({ path: `${base}.id`, message: 'A custom widget needs an id.' });
+    if (widget.mode === 'text' && widget.text !== '') entry.text = widget.text;
+    if (widget.mode === 'command' && widget.command.trim() !== '') entry.command = widget.command;
+    entry.ttl = whole(`${base}.ttl`, widget.ttl, 0, Infinity, `Cache time of ${entry.id || 'the custom widget'}`);
+    entry.timeout_ms = whole(`${base}.timeout_ms`, widget.timeout_ms, 0, Infinity, `Timeout of ${entry.id || 'the custom widget'}`);
+    if (widget.when_path.trim() !== '') entry.when_path = widget.when_path.trim();
+    return entry;
+  });
+  const config = {
+    refresh_interval: whole('refresh_interval', model.refresh_interval, 1, 4294967295, 'Refresh interval'),
+    separator: model.separator,
+    lines: model.lines.filter((line) => line.length > 0).map((line) => line.map((entry) => {
+      const widget = model.custom.find((candidate) => refOf(candidate) === entry);
+      return widget ? widget.id.trim() : entry;
+    })),
+    context,
+    tokens: { sub_label: model.tokens.sub_label },
+    spend: { keep_days: whole('spend.keep_days', model.spend.keep_days, 0, 4294967295, 'Days to keep baselines') },
+    custom,
+  };
+  return { config, errors };
+}
+
+const currentJson = () => JSON.stringify(configFromModel(state.model).config);
+const isDirty = () => state.savedJson === null || state.savedJson !== currentJson();
+
+function widgetInfo(entry) {
+  const custom = state.model.custom.find((widget) => refOf(widget) === entry);
+  if (custom) {
+    const command = custom.mode === 'command';
+    const id = custom.id.trim();
+    return {
+      id,
+      label: id || '(no id)',
+      kind: 'custom',
+      description: command ? 'Custom widget: the first line a command prints.' : 'Custom widget: fixed text.',
+      sample: command ? custom.command : custom.text,
+    };
+  }
+  return state.catalog.find((candidate) => candidate.id === entry)
+    || { id: entry, label: entry, kind: 'unknown', description: 'No widget has this id. Remove it, or add a custom widget with this id.', sample: '' };
+}
+
+/* Layout ids that name a custom widget become references to it. Built-in ids win, as they do when rendering. */
+function adoptCustomEntries() {
+  const model = state.model;
+  model.lines = model.lines.map((line) => line.map((entry) => {
+    if (state.catalog.some((candidate) => candidate.id === entry)) return entry;
+    const widget = model.custom.find((candidate) => candidate.id.trim() === entry);
+    return widget ? refOf(widget) : entry;
+  }));
+}
+
+function unusedEntries() {
+  const placed = new Set(state.model.lines.flat());
+  const entries = [...state.catalog.map((entry) => entry.id), ...state.model.custom.map(refOf)];
+  return entries.filter((entry) => !placed.has(entry));
+}
+
+/* ---------- layout editor ---------- */
+
+const rails = $('rails');
+const pool = $('pool');
+const detail = $('detail');
+
+function showDetail(chip) {
+  detail.replaceChildren();
+  if (!chip) {
+    detail.textContent = DETAIL_DEFAULT;
+    return;
+  }
+  const info = widgetInfo(chip.dataset.entry);
+  const what = el('span', 'what');
+  what.append(el('b', '', info.label), ` ${info.description}`);
+  if (info.kind === 'integration') what.append(' Appears only when this tool is detected on this machine.');
+  detail.append(what);
+  if (info.sample) {
+    const example = el('span', 'example', 'Example: ');
+    example.append(el('code', '', info.sample));
+    detail.append(example);
+  }
+}
+
+function chipElement(entry, line, index) {
+  const info = widgetInfo(entry);
+  const chip = el('button', 'chip');
+  chip.type = 'button';
+  chip.dataset.entry = entry;
+  chip.dataset.id = info.id;
+  chip.dataset.kind = info.kind;
+  chip.dataset.line = line;
+  chip.dataset.index = index;
+  chip.setAttribute('aria-describedby', 'detail');
+  chip.append(el('span', '', info.label));
+  if (KIND_TAG[info.kind]) chip.append(el('span', 'chip-tag', KIND_TAG[info.kind]));
+  chip.append(el('span', 'sr-only', line === 'pool' ? ', unused, press Enter to add' : `, line ${line + 1}, position ${index + 1}`));
+  return chip;
+}
+
+function toolButton(glyph, label, line, action, disabledReason) {
+  const button = el('button', 'tool', glyph);
+  button.type = 'button';
+  button.dataset.tool = action;
+  button.dataset.line = line;
+  button.setAttribute('aria-label', label);
+  button.title = disabledReason || label;
+  button.disabled = Boolean(disabledReason);
+  return button;
+}
+
+function renderLayout() {
+  adoptCustomEntries();
+  const lines = state.model.lines;
+  rails.replaceChildren(...lines.map((ids, line) => {
+    const row = el('li', 'rail-row');
+    const rail = el('div', 'rail');
+    rail.dataset.drop = 'line';
+    rail.dataset.line = line;
+    rail.setAttribute('role', 'group');
+    rail.setAttribute('aria-label', `Line ${line + 1}`);
+    rail.append(...ids.map((id, index) => chipElement(id, line, index)));
+    if (ids.length === 0) rail.append(el('span', 'rail-empty', 'Empty line: it is left out of the status line. Drop a widget here or delete it.'));
+    const tools = el('div', 'rail-tools');
+    tools.append(
+      toolButton('↑', `Move line ${line + 1} up`, line, 'up', line === 0 ? 'Already the first line' : ''),
+      toolButton('↓', `Move line ${line + 1} down`, line, 'down', line === lines.length - 1 ? 'Already the last line' : ''),
+      toolButton('×', `Delete line ${line + 1}`, line, 'delete', ids.length > 0 ? 'Only an empty line can be deleted' : ''),
+    );
+    const number = el('span', 'rail-number', String(line + 1));
+    number.setAttribute('aria-hidden', 'true');
+    row.append(number, rail, tools);
+    return row;
+  }));
+  const unused = unusedEntries();
+  pool.replaceChildren(...unused.map((entry) => chipElement(entry, 'pool', 0)));
+  if (unused.length === 0) pool.append(el('span', 'pool-empty', 'Every widget is in the layout. Drop one here to remove it.'));
+  showDetail(null);
+}
+
+function renderSeparator() {
+  const glyph = state.model.separator.trim().slice(0, 3) || ' ';
+  const quoted = `"${glyph.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', ' ')}"`;
+  rails.style.setProperty('--separator', quoted);
+}
+
+function chipPlace(chip) {
+  return chip.dataset.line === 'pool'
+    ? { line: 'pool', index: 0 }
+    : { line: Number(chip.dataset.line), index: Number(chip.dataset.index) };
+}
+
+function announce(text) {
+  $('announce').textContent = text;
+}
+
+/* `to.index` counts positions in the line as it is before the move. */
+function moveWidget(entry, from, to) {
+  const lines = state.model.lines;
+  if (from.line !== 'pool') {
+    lines[from.line].splice(from.index, 1);
+    if (to.line === from.line && to.index > from.index) to.index -= 1;
+  }
+  if (to.line !== 'pool') lines[to.line].splice(to.index, 0, entry);
+  renderLayout();
+  const moved = to.line === 'pool'
+    ? [...pool.querySelectorAll('.chip')].find((chip) => chip.dataset.entry === entry)
+    : rails.querySelector(`.chip[data-line="${to.line}"][data-index="${to.index}"]`);
+  if (moved) {
+    moved.focus();
+    showDetail(moved);
+  }
+  const label = widgetInfo(entry).label;
+  announce(to.line === 'pool' ? `${label} removed from the layout.` : `${label} is now on line ${to.line + 1}, position ${to.index + 1}.`);
+  edited();
+}
+
+function endOfLastLine() {
+  const lines = state.model.lines;
+  if (lines.length === 0) lines.push([]);
+  return { line: lines.length - 1, index: lines[lines.length - 1].length };
+}
+
+function keyTarget(key, from) {
+  const lines = state.model.lines;
+  if (from.line === 'pool') return key === 'ArrowUp' ? endOfLastLine() : null;
+  const length = lines[from.line].length;
+  if (key === 'ArrowLeft' && from.index > 0) return { line: from.line, index: from.index - 1 };
+  if (key === 'ArrowRight' && from.index < length - 1) return { line: from.line, index: from.index + 2 };
+  if (key === 'ArrowUp' && from.line > 0) return { line: from.line - 1, index: Math.min(from.index, lines[from.line - 1].length) };
+  if (key === 'ArrowDown' && from.line < lines.length - 1) return { line: from.line + 1, index: Math.min(from.index, lines[from.line + 1].length) };
+  if (key === 'Delete' || key === 'Backspace') return { line: 'pool', index: 0 };
+  return null;
+}
+
+$('layout').addEventListener('keydown', (event) => {
+  const chip = event.target.closest('.chip');
+  if (!chip || event.altKey || event.ctrlKey || event.metaKey) return;
+  const handled = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete', 'Backspace'];
+  if (!handled.includes(event.key)) return;
+  event.preventDefault();
+  const from = chipPlace(chip);
+  const to = keyTarget(event.key, from);
+  if (to) moveWidget(chip.dataset.entry, from, to);
+});
+
+/* True from the end of a drag until the next press: the click that the releasing pointerup produces belongs to the
+   drag, not to the chip under it. */
+let suppressClick = false;
+for (const type of ['pointerdown', 'keydown']) {
+  window.addEventListener(type, () => { suppressClick = false; }, true);
+}
+$('layout').addEventListener('click', (event) => {
+  if (suppressClick) return;
+  const chip = event.target.closest('.chip');
+  if (chip && chip.dataset.line === 'pool') {
+    moveWidget(chip.dataset.entry, chipPlace(chip), endOfLastLine());
+    return;
+  }
+  const tool = event.target.closest('.tool');
+  if (tool) lineTool(tool.dataset.tool, Number(tool.dataset.line));
+});
+
+function lineTool(action, line) {
+  const lines = state.model.lines;
+  let focusLine = line;
+  if (action === 'delete') {
+    lines.splice(line, 1);
+    announce(`Line ${line + 1} deleted.`);
+  } else {
+    focusLine = action === 'up' ? line - 1 : line + 1;
+    [lines[line], lines[focusLine]] = [lines[focusLine], lines[line]];
+    announce(`Line ${line + 1} is now line ${focusLine + 1}.`);
+  }
+  renderLayout();
+  const sameTool = rails.querySelector(`.tool[data-tool="${action}"][data-line="${focusLine}"]:not(:disabled)`);
+  (sameTool || rails.querySelector(`.tool[data-line="${Math.min(focusLine, lines.length - 1)}"]:not(:disabled)`) || $('add-line')).focus();
+  edited();
+}
+
+$('add-line').addEventListener('click', () => {
+  state.model.lines.push([]);
+  renderLayout();
+  announce(`Line ${state.model.lines.length} added.`);
+  edited();
+});
+
+for (const type of ['pointerover', 'focusin']) {
+  $('layout').addEventListener(type, (event) => {
+    const chip = event.target.closest('.chip');
+    if (chip && !drag) showDetail(chip);
+  });
+}
+$('layout').addEventListener('pointerout', (event) => {
+  if (event.target.closest('.chip') && !drag) showDetail(document.activeElement.closest('.chip'));
+});
+
+/* ---------- drag and drop (Pointer Events: mouse, trackpad, touch and pen take the same path) ---------- */
+
+let drag = null;
+const caret = el('span', 'caret');
+caret.setAttribute('aria-hidden', 'true');
+const GAP = 22;
+
+$('layout').addEventListener('pointerdown', (event) => {
+  const chip = event.target.closest('.chip');
+  if (!chip || event.button !== 0) return;
+  const box = chip.getBoundingClientRect();
+  drag = {
+    chip,
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    offsetX: event.clientX - box.left,
+    offsetY: event.clientY - box.top,
+    ghost: null,
+    to: null,
+  };
+});
+
+function dropTargetAt(x, y) {
+  const under = document.elementFromPoint(x, y);
+  const zone = under && under.closest('[data-drop]');
+  if (!zone) return null;
+  if (zone.dataset.drop === 'pool') return { zone, line: 'pool', index: 0 };
+  const chips = [...zone.querySelectorAll('.chip')];
+  let index = chips.findIndex((chip) => {
+    const box = chip.getBoundingClientRect();
+    return y < box.top || (y <= box.bottom && x < box.left + box.width / 2);
+  });
+  if (index === -1) index = chips.length;
+  return { zone, line: Number(zone.dataset.line), index, before: chips[index], last: chips[chips.length - 1] };
+}
+
+function markDropTarget(target) {
+  for (const zone of document.querySelectorAll('.drop-over')) zone.classList.remove('drop-over');
+  caret.remove();
+  if (!target) return;
+  target.zone.classList.add('drop-over');
+  if (target.line === 'pool') return;
+  const zoneBox = target.zone.getBoundingClientRect();
+  const anchor = target.before || target.last;
+  let left = 10;
+  let top = 9;
+  let height = zoneBox.height - 18;
+  if (anchor) {
+    const box = anchor.getBoundingClientRect();
+    left = (target.before ? box.left - GAP / 2 : box.right + GAP / 2) - zoneBox.left;
+    top = box.top - zoneBox.top;
+    height = box.height;
+  }
+  caret.style.left = `${left - 1}px`;
+  caret.style.top = `${top}px`;
+  caret.style.height = `${height}px`;
+  target.zone.append(caret);
+}
+
+function startDrag() {
+  const { chip } = drag;
+  const box = chip.getBoundingClientRect();
+  drag.ghost = chip.cloneNode(true);
+  drag.ghost.classList.add('ghost');
+  drag.ghost.removeAttribute('aria-describedby');
+  drag.ghost.style.width = `${box.width}px`;
+  document.body.append(drag.ghost);
+  chip.classList.add('drag-source');
+  document.body.classList.add('dragging');
+  try { chip.setPointerCapture(drag.pointerId); } catch { /* the pointer is already gone; pointerup ends the drag */ }
+}
+
+function endDrag(commit) {
+  if (!drag) return;
+  const { chip, ghost, to } = drag;
+  const from = chipPlace(chip);
+  drag = null;
+  if (!ghost) {
+    chip.focus(); // Safari does not focus a button on click.
+    return;
+  }
+  ghost.remove();
+  markDropTarget(null);
+  chip.classList.remove('drag-source');
+  document.body.classList.remove('dragging');
+  suppressClick = true;
+  if (commit && to) moveWidget(chip.dataset.entry, from, { line: to.line, index: to.index });
+}
+
+window.addEventListener('pointermove', (event) => {
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  if (!drag.ghost) {
+    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) return;
+    startDrag();
+  }
+  drag.ghost.style.left = `${event.clientX - drag.offsetX}px`;
+  drag.ghost.style.top = `${event.clientY - drag.offsetY}px`;
+  drag.to = dropTargetAt(event.clientX, event.clientY);
+  markDropTarget(drag.to);
+});
+window.addEventListener('pointerup', (event) => { if (drag && event.pointerId === drag.pointerId) endDrag(true); });
+window.addEventListener('pointercancel', (event) => { if (drag && event.pointerId === drag.pointerId) endDrag(false); });
+window.addEventListener('keydown', (event) => { if (event.key === 'Escape' && drag && drag.ghost) endDrag(false); });
+
+/* ---------- settings ---------- */
+
+function atPath(path) {
+  const keys = path.split('.');
+  const last = keys.pop();
+  return { holder: keys.reduce((object, key) => object[key], state.model), last };
+}
+
+function fillSettings() {
+  for (const input of document.querySelectorAll('main [data-path]:not([data-custom])')) {
+    const { holder, last } = atPath(input.dataset.path);
+    input.value = holder[last];
+  }
+}
+
+document.querySelector('main').addEventListener('input', (event) => {
+  const input = event.target;
+  if (!input.dataset.path || input.dataset.custom) return;
+  const { holder, last } = atPath(input.dataset.path);
+  holder[last] = input.value;
+  if (input.dataset.path === 'separator') renderSeparator();
+  edited();
+});
+
+/* ---------- custom widgets ---------- */
+
+function customField(widget, name, label, options) {
+  const field = el('div', `field${options.wide ? ' wide' : ''}`);
+  const input = el('input', options.mono ? 'mono' : '');
+  input.id = `custom-${widget.key}-${name}`;
+  input.type = options.number ? 'number' : 'text';
+  if (options.number) { input.min = '0'; input.step = '1'; input.inputMode = 'numeric'; }
+  if (options.placeholder) input.placeholder = options.placeholder;
+  input.spellcheck = false;
+  input.autocomplete = 'off';
+  input.value = widget[name];
+  input.dataset.path = `custom.${widget.key}.${name}`;
+  input.dataset.custom = '1';
+  input.addEventListener('input', () => options.change(input.value));
+  const labelNode = el('label', '', label);
+  labelNode.htmlFor = input.id;
+  const error = el('p', 'error');
+  error.dataset.errorFor = input.dataset.path;
+  field.append(labelNode, input, error);
+  if (options.hint) field.append(el('p', `hint${options.caution ? ' caution' : ''}`, options.hint));
+  return field;
+}
+
+function customRow(widget) {
+  const row = el('li', 'custom-row');
+  const set = (name) => (value) => { widget[name] = value; edited(); };
+  row.append(customField(widget, 'id', 'Id', { mono: true, change: (value) => { widget.id = value; renderLayout(); edited(); } }));
+
+  const mode = el('fieldset', 'field');
+  mode.append(el('legend', 'sr-only', 'What this widget shows'), el('span', 'label', 'Shows'));
+  const choices = el('div', 'mode');
+  for (const [value, text] of [['text', 'Fixed text'], ['command', 'Output of a command']]) {
+    const label = el('label');
+    const radio = el('input');
+    radio.type = 'radio';
+    radio.name = `custom-${widget.key}-mode`;
+    radio.value = value;
+    radio.checked = widget.mode === value;
+    radio.addEventListener('change', () => {
+      widget.mode = value;
+      renderCustom();
+      renderLayout();
+      $(`custom-${widget.key}-${value}`).focus();
+      edited();
+    });
+    label.append(radio, text);
+    choices.append(label);
+  }
+  mode.append(choices);
+  row.append(mode);
+
+  if (widget.mode === 'text') {
+    row.append(customField(widget, 'text', 'Text', { mono: true, wide: true, change: set('text') }));
+  } else {
+    row.append(
+      customField(widget, 'command', 'Command', {
+        mono: true, wide: true, caution: true, change: set('command'),
+        hint: 'Runs with sh -c as your user every time the status line renders, unless a cached result is still fresh. Its first line of output is shown. This page never runs it.',
+      }),
+      customField(widget, 'ttl', 'Reuse output for (seconds)', { number: true, change: set('ttl'), hint: '0 runs the command on every render.' }),
+      customField(widget, 'timeout_ms', 'Give up after (milliseconds)', { number: true, change: set('timeout_ms') }),
+    );
+  }
+  row.append(customField(widget, 'when_path', 'Only when this path exists', {
+    mono: true, wide: true, placeholder: 'optional, for example ~/.tool/state.json', change: set('when_path'),
+    hint: 'Leave empty to always show it.',
+  }));
+
+  const end = el('div', 'field row-end wide');
+  const remove = el('button', 'btn quiet', 'Delete this widget');
+  remove.type = 'button';
+  remove.addEventListener('click', () => {
+    const id = widget.id.trim();
+    state.model.lines = state.model.lines.map((line) => line.filter((entry) => entry !== refOf(widget)));
+    state.model.custom = state.model.custom.filter((other) => other !== widget);
+    renderCustom();
+    renderLayout();
+    announce(`${id || 'Custom widget'} deleted.`);
+    $('add-custom').focus();
+    edited();
+  });
+  end.append(remove);
+  row.append(end);
+  return row;
+}
+
+function renderCustom() {
+  $('custom-list').replaceChildren(...state.model.custom.map(customRow));
+}
+
+$('add-custom').addEventListener('click', () => {
+  const taken = new Set([...state.catalog.map((entry) => entry.id), ...state.model.custom.map((widget) => widget.id.trim())]);
+  let number = 1;
+  while (taken.has(`custom-${number}`)) number += 1;
+  const widget = { key: nextKey++, id: `custom-${number}`, mode: 'text', text: 'hello', command: '', ttl: '60', timeout_ms: '1000', when_path: '' };
+  state.model.custom.push(widget);
+  renderCustom();
+  renderLayout();
+  const idInput = $(`custom-${widget.key}-id`);
+  idInput.focus();
+  idInput.select();
+  announce(`${widget.id} added under Unused.`);
+  edited();
+});
+
+/* ---------- preview ---------- */
+
+const previewNode = $('preview');
+let previewTimer = 0;
+let previewRun = 0;
+
+/* Only what style.rs emits: 24-bit foreground, dim, reset. Text goes in as text nodes, never as markup. */
+function paintAnsi(text) {
+  const fragment = document.createDocumentFragment();
+  let color = '';
+  let dim = false;
+  const emit = (piece) => {
+    if (piece === '') return;
+    const span = el('span', dim ? 'dim' : '', piece);
+    if (color) span.style.color = color;
+    fragment.append(span);
+  };
+  const pieces = text.split('\x1b[');
+  emit(pieces[0]);
+  for (const piece of pieces.slice(1)) {
+    let end = 0;
+    while (end < piece.length && !(piece[end] >= '@' && piece[end] <= '~')) end += 1;
+    if (piece[end] === 'm') {
+      const codes = piece.slice(0, end).split(';').map(Number);
+      for (let i = 0; i < codes.length; i += 1) {
+        if (codes[i] === 0) { color = ''; dim = false; }
+        if (codes[i] === 2) dim = true;
+        if (codes[i] === 22) dim = false;
+        if (codes[i] === 39) color = '';
+        if (codes[i] === 38 && codes[i + 1] === 2) {
+          color = `rgb(${codes[i + 2] || 0}, ${codes[i + 3] || 0}, ${codes[i + 4] || 0})`;
+          i += 4;
+        }
+      }
+    }
+    emit(piece.slice(end + 1));
+  }
+  if (!fragment.hasChildNodes()) fragment.append(el('span', 'dim', '(empty: no line has a widget)'));
+  previewNode.replaceChildren(fragment);
+}
+
+async function runPreview() {
+  const { config, errors } = configFromModel(state.model);
+  if (errors.length > 0 || state.stopped) return;
+  const run = ++previewRun;
+  try {
+    const { status, data } = await api('POST', '/api/preview', { config });
+    if (run !== previewRun) return;
+    if (status === 200) {
+      paintAnsi(data.ansi);
+      previewNode.classList.remove('stale');
+      state.problems = data.problems;
+      state.requestError = '';
+    } else {
+      state.requestError = `Preview failed: ${data.error || `HTTP ${status}`}`;
+    }
+  } catch (error) {
+    serverGone(error);
+  }
+  renderNotices();
+}
+
+/* ---------- notices, save state, actions ---------- */
+
+function renderFieldErrors() {
+  for (const node of document.querySelectorAll('[data-error-for]')) {
+    const error = state.fieldErrors.find((candidate) => candidate.path === node.dataset.errorFor);
+    node.textContent = error ? error.message : '';
+  }
+  for (const input of document.querySelectorAll('input[data-path]')) {
+    input.setAttribute('aria-invalid', String(state.fieldErrors.some((error) => error.path === input.dataset.path)));
+  }
+}
+
+function notice(kind, text, items, actions) {
+  const node = el('div', `notice ${kind}`);
+  node.append(el('p', '', text));
+  for (const action of actions || []) {
+    const button = el('button', `btn${action.primary ? ' primary' : ''}`, action.label);
+    button.type = 'button';
+    button.addEventListener('click', action.run);
+    node.append(button);
+  }
+  if (items && items.length > 0) {
+    const list = el('ul');
+    list.append(...items.map((item) => el('li', '', item)));
+    node.append(list);
+  }
+  return node;
+}
+
+function renderNotices() {
+  const nodes = [];
+  if (state.loadError) nodes.push(notice('warn', `The config file could not be read (${state.loadError}). This page shows the defaults; saving replaces the file.`));
+  if (state.flash) nodes.push(notice('', state.flash.text, null, state.flash.actions));
+  if (state.requestError) nodes.push(notice('error', state.requestError));
+  if (state.fieldErrors.length > 0) nodes.push(notice('error', 'The preview is paused and saving is off until the highlighted fields are fixed.'));
+  else if (state.problems.length > 0) nodes.push(notice('error', 'Fix before saving:', state.problems));
+  $('notices').replaceChildren(...nodes);
+}
+
+function renderSaveState() {
+  const node = $('save-state');
+  if (isDirty()) {
+    node.dataset.state = 'dirty';
+    node.textContent = 'Unsaved changes';
+  } else if (state.savedPath) {
+    node.dataset.state = 'saved';
+    node.textContent = `Saved to ${state.savedPath}`;
+  } else {
+    node.dataset.state = 'clean';
+    node.textContent = 'No unsaved changes';
+  }
+  // "Saved to <path>" already names the file; showing "Editing <path>" next to it would only crowd the bar.
+  $('config-path').parentElement.hidden = node.dataset.state === 'saved';
+}
+
+/* Runs after every change to the model. */
+function edited(keepFlash) {
+  if (!keepFlash) state.flash = null;
+  state.fieldErrors = configFromModel(state.model).errors;
+  if (state.fieldErrors.length > 0) previewNode.classList.add('stale');
+  renderFieldErrors();
+  renderSaveState();
+  renderNotices();
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(runPreview, 150);
+}
+
+function renderAll(keepFlash) {
+  fillSettings();
+  renderSeparator();
+  renderCustom();
+  renderLayout();
+  edited(keepFlash);
+}
+
+async function save() {
+  const { config, errors } = configFromModel(state.model);
+  if (errors.length > 0) {
+    const first = document.querySelector('input[aria-invalid="true"]');
+    if (first) first.focus();
+    return false;
+  }
+  try {
+    const { status, data } = await api('POST', '/api/save', { config });
+    if (status === 200) {
+      state.savedJson = JSON.stringify(config);
+      state.savedPath = data.path;
+      state.loadError = '';
+      state.requestError = '';
+      state.flash = null;
+    } else if (status === 422) {
+      state.problems = data.problems;
+      state.requestError = 'Not saved: the config has problems.';
+    } else {
+      state.requestError = `Not saved: ${data.error || `HTTP ${status}`}`;
+    }
+    renderSaveState();
+    renderNotices();
+    return status === 200;
+  } catch (error) {
+    serverGone(error);
+    return false;
+  }
+}
+
+function showStopped(title, text) {
+  state.stopped = true;
+  $('app').hidden = true;
+  $('stopped-title').textContent = title;
+  $('stopped-text').textContent = text;
+  $('stopped').hidden = false;
+}
+
+function serverGone(error) {
+  if (!(error instanceof ServerGone)) throw error;
+  state.requestError = 'The configurator is no longer running (it exits after 15 minutes without a request). Unsaved changes on this page cannot be saved; run statusrail configure again.';
+  renderNotices();
+}
+
+async function finish() {
+  try { await api('POST', '/api/quit'); } catch { /* already stopped, which is what Done asks for */ }
+  showStopped('Configurator stopped', 'You can close this tab. Run statusrail configure to open it again.');
+}
+
+$('save').addEventListener('click', save);
+$('restore').addEventListener('click', () => {
+  const before = state.model;
+  state.model = modelFromConfig(state.defaults);
+  state.flash = {
+    text: 'Defaults restored on this page. Nothing is written until you save.',
+    actions: [{ label: 'Undo', run: () => { state.model = before; renderAll(); } }],
+  };
+  renderAll(true);
+});
+$('done').addEventListener('click', () => {
+  if (!isDirty()) {
+    finish();
+    return;
+  }
+  state.flash = {
+    text: 'You have unsaved changes.',
+    actions: [
+      { label: 'Save and finish', primary: true, run: async () => { if (await save()) finish(); } },
+      { label: 'Finish without saving', run: finish },
+      { label: 'Keep editing', run: () => { state.flash = null; renderNotices(); } },
+    ],
+  };
+  renderNotices();
+  $('notices').querySelector('button').focus();
+});
+window.addEventListener('beforeunload', (event) => {
+  if (!state.stopped && state.model && isDirty()) event.preventDefault();
+});
+
+async function start() {
+  let reply;
+  try {
+    reply = await api('GET', '/api/state');
+  } catch {
+    showStopped('The configurator is not running', 'Run statusrail configure and use the page it opens.');
+    return;
+  }
+  if (reply.status !== 200) {
+    showStopped('This page cannot reach its configurator', reply.data.error || `HTTP ${reply.status}`);
+    return;
+  }
+  const { data } = reply;
+  state.catalog = data.catalog;
+  state.defaults = data.defaults;
+  state.model = modelFromConfig(data.config);
+  state.problems = data.problems;
+  state.loadError = data.load_error || '';
+  state.savedJson = data.load_error ? null : currentJson();
+  $('config-path').textContent = data.config_path;
+  renderAll();
+}
+
+start();
+</script>
+</body>
+</html>
