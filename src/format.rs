@@ -1,8 +1,11 @@
 //! Number formatting shared by widgets, plus the only two numeric casts in the crate.
 
-/// `1234567` → `1.2M`, `305000` → `305K`, `1500` → `1.5K`, `999` → `999`.
+/// `1493110445` → `1.5B`, `1234567` → `1.2M`, `305000` → `305K`, `1500` → `1.5K`, `999` → `999`.
 pub fn tokens(count: u64) -> String {
-    if count >= 1_000_000 {
+    if count >= 1_000_000_000 {
+        let tenths = (count + 50_000_000) / 100_000_000;
+        format!("{}.{}B", tenths / 10, tenths % 10)
+    } else if count >= 1_000_000 {
         let tenths = (count + 50_000) / 100_000;
         format!("{}.{}M", tenths / 10, tenths % 10)
     } else if count >= 10_000 {
@@ -66,6 +69,8 @@ mod tests {
         assert_eq!(tokens(999_999), "999K");
         assert_eq!(tokens(1_000_000), "1.0M");
         assert_eq!(tokens(24_940_000), "24.9M");
+        assert_eq!(tokens(999_940_000), "999.9M");
+        assert_eq!(tokens(1_493_110_445), "1.5B");
     }
 
     #[test]
