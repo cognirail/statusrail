@@ -5,7 +5,7 @@
 //! a rename, so a reader never sees a half-written file and a killed process leaves the old content intact.
 
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -26,11 +26,32 @@ pub fn read<T: Default + DeserializeOwned>(path: &Path) -> T {
         .unwrap_or_default()
 }
 
+fn replace_with(path: &Path, bytes: &[u8], durable: bool) -> io::Result<()> {
+    let temp = sibling(path, &format!(".{}.tmp", std::process::id()));
+    let written = File::create(&temp).and_then(|mut file| {
+        // The new file takes the mode of the one it replaces: a file the user made private stays private.
+        if let Ok(existing) = fs::metadata(path) {
+            file.set_permissions(existing.permissions())?;
+        }
+        file.write_all(bytes)?;
+        if durable { file.sync_all() } else { Ok(()) }
+    });
+    written
+        .and_then(|()| fs::rename(&temp, path))
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&temp);
+        })
+}
+
 /// Replaces the file's content atomically: readers see the old bytes or the new bytes, never a mix.
 pub fn replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let temp = sibling(path, &format!(".{}.tmp", std::process::id()));
-    fs::write(&temp, bytes)?;
-    fs::rename(&temp, path)
+    replace_with(path, bytes, false)
+}
+
+/// [`replace`] for files the user owns (their config, Claude Code's settings): also flushed to disk before the
+/// rename, so a crash cannot leave them empty. State files skip this; they are rebuilt and written every few seconds.
+pub fn replace_durable(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    replace_with(path, bytes, true)
 }
 
 /// Replaces the file's content with `value` as JSON, atomically.
@@ -102,6 +123,27 @@ mod tests {
             std::env::temp_dir().join(format!("statusrail-state-{name}-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn replacing_a_private_file_keeps_it_private() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let file = temp_dir("mode").join("config.toml");
+        fs::write(&file, "old").unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+        replace_durable(&file, b"new").unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "new");
+        assert_eq!(
+            fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        replace(&file, b"newer").unwrap();
+        assert_eq!(
+            fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 
     #[test]

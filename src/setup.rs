@@ -110,7 +110,7 @@ fn write_settings(path: &Path, command: &str, refresh_interval: u32) -> Result<(
         std::fs::create_dir_all(dir)
             .map_err(|error| format!("cannot create {}: {error}", dir.display()))?;
     }
-    state::replace(&target, updated.as_bytes())
+    state::replace_durable(&target, updated.as_bytes())
         .map_err(|error| format!("cannot write {}: {error}", target.display()))
 }
 

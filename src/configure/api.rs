@@ -1,8 +1,8 @@
 //! The configurator's request handling, kept free of sockets: [`respond`] maps a parsed [`Request`] and the server's
 //! [`Site`] to a [`Response`].
 
-use std::fs::{self, File};
-use std::io::{self, Write};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -11,6 +11,7 @@ use crate::config::Config;
 use crate::env::Env;
 use crate::input::Input;
 use crate::render::{self, Mode};
+use crate::state;
 use crate::widgets::{self, CatalogEntry};
 
 const PAGE: &str = include_str!("../../assets/configurator.html");
@@ -350,18 +351,7 @@ fn write_atomically(path: &Path, text: &str) -> io::Result<()> {
     if let Some(dir) = target.parent() {
         fs::create_dir_all(dir)?;
     }
-    let mut name = target.file_name().unwrap_or_default().to_os_string();
-    name.push(format!(".{}.tmp", std::process::id()));
-    let temp = target.with_file_name(name);
-    let written = File::create(&temp).and_then(|mut file| {
-        file.write_all(text.as_bytes())?;
-        file.sync_all()
-    });
-    written
-        .and_then(|()| fs::rename(&temp, &target))
-        .inspect_err(|_| {
-            let _ = fs::remove_file(&temp);
-        })
+    state::replace_durable(&target, text.as_bytes())
 }
 
 #[cfg(test)]
