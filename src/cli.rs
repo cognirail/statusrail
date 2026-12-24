@@ -2,12 +2,13 @@
 
 use std::io::{self, Write};
 use std::process::ExitCode;
+use std::time::{Duration, SystemTime};
 
 use crate::config::Config;
 use crate::env::Env;
 use crate::input::Input;
 use crate::render::{self, Mode};
-use crate::{configure, setup, style, widgets};
+use crate::{configure, setup, state, style, widgets};
 
 const HELP: &str = "\
 statusrail — a config-driven status line for Claude Code
@@ -82,6 +83,9 @@ fn render_stdin(env: &Env) -> ExitCode {
     }
     lines.retain(|line| !line.is_empty());
     out(&lines.join("\n"));
+    // After the output, so housekeeping never delays what the user sees.
+    let keep = Duration::from_secs(u64::from(loaded.config.spend.keep_days) * 24 * 60 * 60);
+    let _ = state::prune(&env.cache_dir, keep, SystemTime::from(env.now));
     ExitCode::SUCCESS
 }
 

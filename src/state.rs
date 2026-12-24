@@ -7,6 +7,7 @@
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -56,6 +57,40 @@ where
     Ok(result)
 }
 
+const DAY: Duration = Duration::from_hours(24);
+
+/// Per-session files: transcript scan progress and cached custom command output.
+fn is_session_state(name: &str) -> bool {
+    name.starts_with("scan-") || name.starts_with("custom-")
+}
+
+fn is_older_than(path: &Path, age: Duration, now: SystemTime) -> bool {
+    fs::metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .is_ok_and(|modified| {
+            now.duration_since(modified)
+                .is_ok_and(|elapsed| elapsed > age)
+        })
+}
+
+/// Deletes per-session state files that no render has touched for `max_age`, so the cache directory does not grow
+/// by a few files per session forever. Does the work at most once a day; a stamp file remembers the last run.
+/// Returns how many files were deleted. A session resumed after its state is gone is simply scanned again.
+pub fn prune(dir: &Path, max_age: Duration, now: SystemTime) -> io::Result<usize> {
+    let stamp = dir.join("prune.stamp");
+    if stamp.exists() && !is_older_than(&stamp, DAY, now) {
+        return Ok(0);
+    }
+    fs::create_dir_all(dir)?;
+    File::create(&stamp)?.set_modified(now)?;
+    let stale = fs::read_dir(dir)?
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_name().to_str().is_some_and(is_session_state))
+        .map(|entry| entry.path())
+        .filter(|path| is_older_than(path, max_age, now));
+    Ok(stale.filter(|path| fs::remove_file(path).is_ok()).count())
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -95,6 +130,43 @@ mod tests {
         fs::write(&file, "{not json").unwrap();
         let counts: BTreeMap<String, u64> = read(&file);
         assert!(counts.is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn prune_removes_only_stale_session_files_and_runs_once_a_day() {
+        let dir = temp_dir("prune");
+        let now = SystemTime::now();
+        let touch = |name: &str, age_days: u32| {
+            let file = File::create(dir.join(name)).unwrap();
+            file.set_modified(now - DAY * age_days).unwrap();
+        };
+        touch("scan-old.json", 9);
+        touch("scan-old.json.lock", 9);
+        touch("custom-quota-old.json", 9);
+        touch("scan-fresh.json", 1);
+        touch("daily.json", 30);
+
+        assert_eq!(prune(&dir, DAY * 7, now).unwrap(), 3);
+        assert!(!dir.join("scan-old.json").exists());
+        assert!(dir.join("scan-fresh.json").exists());
+        assert!(
+            dir.join("daily.json").exists(),
+            "shared state is never pruned"
+        );
+
+        touch("scan-later.json", 9);
+        assert_eq!(
+            prune(&dir, DAY * 7, now).unwrap(),
+            0,
+            "second run the same day is skipped"
+        );
+        assert_eq!(
+            prune(&dir, DAY * 7, now + DAY * 2).unwrap(),
+            1,
+            "scan-later goes, scan-fresh is 3 days old"
+        );
+        assert!(dir.join("scan-fresh.json").exists());
         fs::remove_dir_all(&dir).unwrap();
     }
 
