@@ -130,7 +130,12 @@ pub fn render(ctx: &Ctx<'_>, widget: &CustomWidget) -> Option<String> {
     let command = widget.command.as_deref()?;
     let key = fnv1a(command);
     let now = ctx.env.now.timestamp();
-    let file = ctx.env.state_file("custom", &widget.id);
+    // One cache per session: the command reads the session's stdin (its directory, for one), so two sessions in
+    // different projects must not show each other's output.
+    let session = ctx.input.session_id.as_deref().unwrap_or("none");
+    let file = ctx
+        .env
+        .state_file("custom", &format!("{}-{session}", widget.id));
     let cached: Option<Cached> = state::read(&file);
     let text = match fresh(cached.as_ref(), key, widget.ttl, now) {
         Some(text) => text,
@@ -203,6 +208,26 @@ mod tests {
 
     fn run_count(runs: &Path) -> usize {
         fs::read_to_string(runs).map_or(0, |text| text.lines().count())
+    }
+
+    #[test]
+    fn each_session_has_its_own_cache() {
+        let sandbox = Sandbox::new("custom-sessions", &[]);
+        // `cat` echoes stdin, so the output names the session the command ran for.
+        let widget = widget("cat", 60);
+        let config = Config::default();
+        let show_for = |stdin: &str| {
+            let input = testing::input(stdin);
+            render(&Ctx::new(&input, &config, &sandbox.env), &widget)
+        };
+        let (a, b) = (r#"{"session_id":"a"}"#, r#"{"session_id":"b"}"#);
+        assert_eq!(show_for(a).as_deref(), Some(a));
+        assert_eq!(
+            show_for(b).as_deref(),
+            Some(b),
+            "b must not read a's cached output"
+        );
+        assert_eq!(show_for(a).as_deref(), Some(a));
     }
 
     #[test]
