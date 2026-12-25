@@ -28,7 +28,9 @@ macOS and Linux, Apple silicon / ARM64 and x86-64. Pick one.
 /plugin install statusrail@statusrail
 ```
 
-Restart Claude Code, then run `/statusrail:setup`. `/statusrail:configure` opens the layout editor.
+Restart Claude Code, then run `/statusrail:setup`. `/statusrail:configure` opens the layout editor. To update
+automatically, turn on auto-update for the `statusrail` marketplace in `/plugin` → **Marketplaces**; Claude Code leaves
+it off for third-party marketplaces.
 
 **From the command line**, into `~/.local/bin` (`sh -s -- --dir <path>` for another place):
 
