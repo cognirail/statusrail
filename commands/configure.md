@@ -1,8 +1,14 @@
 ---
 description: Open the statusrail layout editor in your browser
-allowed-tools: Bash(statusrail configure:*)
+allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/plugin-statusrail.sh" *)
 ---
 
-Run `statusrail configure` in the background with the Bash tool. It prints a local URL and opens it in the browser; it exits when the user clicks Done on the page or after 15 minutes without requests.
+Run this in the background with the Bash tool:
 
-Reply with the URL it printed and nothing else. If the command is not found, say that statusrail is not on PATH and point to the Install section of the statusrail README.
+```bash
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/plugin-statusrail.sh" "${CLAUDE_PLUGIN_DATA}" configure
+```
+
+It prints a local URL and opens it in the browser; it exits when the user clicks Done on the page or after 15 minutes without requests.
+
+Reply with the URL it printed and nothing else, or with the error it printed, verbatim.

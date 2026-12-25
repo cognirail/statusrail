@@ -1,0 +1,75 @@
+# Every push builds and tests the four release binaries; a tag `v<version>` also publishes them.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck install.sh scripts/*.sh
+      - run: |
+          rustup toolchain install
+          cargo install --git https://github.com/cognirail/rust-lint-config --tag v0.3.0 --locked
+          cognirail-rust-lint-config check
+
+  build:
+    strategy:
+      matrix:
+        include:
+          - { runner: macos-26, target: aarch64-apple-darwin }
+          - { runner: macos-26-intel, target: x86_64-apple-darwin }
+          - { runner: ubuntu-26.04-arm, target: aarch64-unknown-linux-musl }
+          - { runner: ubuntu-26.04, target: x86_64-unknown-linux-musl }
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+      - run: cargo test --locked --target "$TARGET"
+      - run: cargo build --release --locked --target "$TARGET"
+      - run: |
+          mv "target/$TARGET/release/statusrail" "statusrail-$TARGET"
+          "./statusrail-$TARGET" --version
+          "./statusrail-$TARGET" < assets/sample-input.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: statusrail-${{ matrix.target }}
+          path: statusrail-${{ matrix.target }}
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint, build]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        run: |
+          cp install.sh dist/
+          cd dist
+          chmod +x statusrail-x86_64-unknown-linux-musl
+          test "$(./statusrail-x86_64-unknown-linux-musl --version)" = "statusrail ${GITHUB_REF_NAME#v}"
+          sha256sum statusrail-* > SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 4
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes -- *

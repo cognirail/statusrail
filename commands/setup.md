@@ -1,8 +1,8 @@
 ---
 description: Point Claude Code's status line at statusrail
-allowed-tools: Bash(statusrail setup:*)
+allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/plugin-statusrail.sh" *)
 ---
 
-!`statusrail setup 2>&1 || echo "statusrail is not on PATH. Install it first: see the Install section of the statusrail README."`
+!`sh "${CLAUDE_PLUGIN_ROOT}/scripts/plugin-statusrail.sh" "${CLAUDE_PLUGIN_DATA}" setup 2>&1 || echo "Setup failed."`
 
-The line above is the result of the setup. Reply with one sentence: either that the status line now uses statusrail and takes effect after restarting Claude Code, or the error shown, verbatim.
+The lines above are the result of the setup. Reply with one sentence: either that the status line now uses statusrail and takes effect after restarting Claude Code, or the error shown, verbatim.

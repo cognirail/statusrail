@@ -19,16 +19,36 @@ file, and counts subagents correctly.
 
 ## Install
 
-Build from source (Rust 1.99 or newer):
+macOS and Linux, Apple silicon / ARM64 and x86-64. Pick one.
+
+**As a Claude Code plugin**, which keeps the binary up to date with the plugin:
+
+```text
+/plugin marketplace add cognirail/statusrail
+/plugin install statusrail@statusrail
+```
+
+Restart Claude Code, then run `/statusrail:setup`. `/statusrail:configure` opens the layout editor.
+
+**From the command line**, into `~/.local/bin` (`sh -s -- --dir <path>` for another place):
 
 ```bash
-git clone https://github.com/cognirail/statusrail
-cargo install --path statusrail --locked
+curl -fsSL https://github.com/cognirail/statusrail/releases/latest/download/install.sh | sh
+~/.local/bin/statusrail setup
+```
+
+Run the first line again to update.
+
+**From source**, with Rust 1.99 or newer:
+
+```bash
+cargo install --git https://github.com/cognirail/statusrail --locked
 statusrail setup
 ```
 
 `statusrail setup` writes the `statusLine` entry in `~/.claude/settings.json` (only that entry; everything else in
-the file is kept). `statusrail setup --print` shows the entry without writing it.
+the file is kept). `statusrail setup --print` shows the entry without writing it. To uninstall, delete that entry,
+then the plugin or the binary.
 
 ## Configure
 
@@ -124,7 +144,9 @@ that talks to the network its own timeout (`curl --max-time 2 …`).
 - Reads: stdin from Claude Code, the session's transcript files, its own config, `git` in the project directory.
 - Writes: its state under `~/.cache/statusrail/` (`$STATUSRAIL_CACHE_DIR`), and its config when you save from the
   configure page.
-- It does not read credentials and makes no network requests.
+- It does not read credentials and makes no network requests. Only the installer does: it downloads the binary and its
+  SHA-256 from this repository's GitHub Releases. The plugin runs the installer when a session starts, and downloads
+  only when its version changed.
 - `NO_COLOR` turns colors off.
 
 ## Development
@@ -133,6 +155,9 @@ that talks to the network its own timeout (`curl --max-time 2 …`).
 cargo test
 cognirail-rust-lint-config check    # https://github.com/cognirail/rust-lint-config
 ```
+
+To release, set the same version in `Cargo.toml` and `.claude-plugin/plugin.json`, merge, and push the tag
+`v<version>`: CI builds the four binaries and publishes them.
 
 A widget is one file in `src/widgets/` and one line in `BUILTIN`; an integration is one file in `src/integrations/`
 and one line in `ALL`.
