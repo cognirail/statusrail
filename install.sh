@@ -11,8 +11,9 @@ fail() {
   exit 1
 }
 
+# No --retry: with it, the curl that ships with macOS (8.14.1) exits 0 on a 404.
 download() {
-  curl --proto '=https' --tlsv1.2 -fsSL --retry 2 --connect-timeout 10 --max-time 120 -o "$2" "$1" ||
+  curl --proto '=https' --tlsv1.2 -fsSL --connect-timeout 10 --max-time 120 -o "$2" "$1" ||
     fail "cannot download $1"
 }
 
