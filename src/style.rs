@@ -15,6 +15,7 @@ pub const SECONDARY: &str = "\x1b[38;2;86;95;137m";
 pub const ACCENT: &str = "\x1b[38;2;255;158;100m";
 pub const INFO: &str = "\x1b[38;2;125;207;255m";
 pub const BAR_EMPTY: &str = "\x1b[38;2;100;110;150m";
+pub const BAR_TICK: &str = "\x1b[38;2;192;202;245m";
 
 /// `text` in `color`, followed by a reset.
 pub fn paint(color: &str, text: &str) -> String {

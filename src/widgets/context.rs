@@ -2,7 +2,8 @@
 //!
 //! The bar and the figures are measured against the model's full window (`context_window_size`). The alert levels
 //! follow `used_percentage`, which Claude Code reports as a share of the auto-compact window (of the full window when
-//! auto-compact is off), so the alert fires before auto-compact does.
+//! auto-compact is off), so the alert fires before auto-compact does. A tick on the bar marks where the auto-compact
+//! window ends, which is why the bar can turn red while it is still mostly empty.
 
 use super::{Ctx, Spec};
 use crate::config::{ContextConfig, Threshold};
@@ -14,9 +15,12 @@ pub const SPEC: Spec = Spec {
     id: "context",
     label: "Context",
     description: "Context in use against the model's window, with a compact hint as auto-compact gets close.",
-    sample: "███░░░░░░░ 31%(312K/1M) ⚠ compact",
+    sample: "███┃░░░░░░ 31%(312K/1M) ⚠ compact",
     render: |ctx| Some(render(ctx)),
 };
+
+/// Below this `used_percentage` the auto-compact window is not worked out: a whole-number percentage is too coarse.
+const MIN_TICK_PERCENT: f64 = 10.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Level {
@@ -50,7 +54,7 @@ fn render(ctx: &Ctx<'_>) -> String {
 
 fn text(window: &ContextWindow, config: &ContextConfig) -> String {
     let Some(compact_percent) = window.used_percentage else {
-        let empty = bar(0.0, config.bar_width, Level::Safe);
+        let empty = bar(0.0, config.bar_width, Level::Safe, None);
         return format!("{empty} {}", style::paint(style::DIM, "0%(-/-)"));
     };
     let used = used_tokens(window);
@@ -69,11 +73,25 @@ fn text(window: &ContextWindow, config: &ContextConfig) -> String {
         .hint()
         .map(|hint| format!(" {}", style::paint(level.color(), hint)))
         .unwrap_or_default();
+    let tick = tick_cell(percent, compact_percent, config.bar_width);
     format!(
         "{} {}{hint}",
-        bar(percent, config.bar_width, level),
+        bar(percent, config.bar_width, level, tick),
         style::paint(level.color(), &figures)
     )
+}
+
+/// The bar cell where the auto-compact window ends. `None` when it ends with the bar itself, as it does with
+/// auto-compact off.
+///
+/// Claude Code does not report the window's size, so it comes from the two percentages of the same tokens. The nearest
+/// cell is used because a window like 400K of 1M ends exactly between two cells, where rounding would move the tick.
+fn tick_cell(percent: f64, compact_percent: f64, width: u8) -> Option<u8> {
+    if compact_percent < MIN_TICK_PERCENT {
+        return None;
+    }
+    let end = percent / compact_percent * f64::from(width);
+    (1..width).find(|cell| (end - f64::from(*cell)).abs() <= 0.5)
 }
 
 /// Input-side tokens of the latest request: what occupies the context. Output tokens are not part of
@@ -109,23 +127,29 @@ fn level(config: &ContextConfig, compact_percent: f64, used: u64) -> Level {
     }
 }
 
-fn bar(percent: f64, width: u8, level: Level) -> String {
+fn bar(percent: f64, width: u8, level: Level, tick: Option<u8>) -> String {
     let covered = percent * f64::from(width) / 100.0;
-    let filled = (1..=width)
-        .filter(|cell| covered >= f64::from(*cell))
-        .count();
-    let empty = usize::from(width).saturating_sub(filled);
     // Yellow blooms on dark backgrounds; a block one eighth lower keeps the warn bar the same visual height as the
     // green and red ones.
     let fill = if level == Level::Warn { "▇" } else { "█" };
-    format!(
-        "{}{}{}{}{}",
-        level.color(),
-        fill.repeat(filled),
-        style::BAR_EMPTY,
-        "░".repeat(empty),
-        style::RESET
-    )
+    let mut bar = String::new();
+    let mut color = "";
+    for cell in 1..=width {
+        let (cell_color, glyph) = if tick == Some(cell) {
+            (style::BAR_TICK, "┃")
+        } else if covered >= f64::from(cell) {
+            (level.color(), fill)
+        } else {
+            (style::BAR_EMPTY, "░")
+        };
+        if cell_color != color {
+            bar.push_str(cell_color);
+            color = cell_color;
+        }
+        bar.push_str(glyph);
+    }
+    bar.push_str(style::RESET);
+    bar
 }
 
 #[cfg(test)]
@@ -160,8 +184,9 @@ mod tests {
         assert_eq!(
             rendered,
             format!(
-                "{}{}░░░░░░░░░░{} {}",
-                style::SAFE,
+                "{}░░░{}┃{}░░░░░░{} {}",
+                style::BAR_EMPTY,
+                style::BAR_TICK,
                 style::BAR_EMPTY,
                 style::RESET,
                 style::paint(style::SAFE, "9%(88K/1M)")
@@ -174,10 +199,10 @@ mod tests {
         let config = ContextConfig::default();
         let cases = [
             // Auto-compact at 400K.
-            (74.0, 296_000, "██░░░░░░░░ 30%(296K/1M)"),
-            (75.0, 300_000, "▇▇▇░░░░░░░ 30%(300K/1M) ⚠ compact"),
-            (89.0, 356_000, "▇▇▇░░░░░░░ 36%(356K/1M) ⚠ compact"),
-            (90.0, 360_000, "███░░░░░░░ 36%(360K/1M) ⛔ /compact"),
+            (74.0, 296_000, "██░┃░░░░░░ 30%(296K/1M)"),
+            (75.0, 300_000, "▇▇▇┃░░░░░░ 30%(300K/1M) ⚠ compact"),
+            (89.0, 356_000, "▇▇▇┃░░░░░░ 36%(356K/1M) ⚠ compact"),
+            (90.0, 360_000, "███┃░░░░░░ 36%(360K/1M) ⛔ /compact"),
             // Auto-compact off: the same tokens are a share of the full window.
             (36.0, 360_000, "███░░░░░░░ 36%(360K/1M)"),
             (75.0, 750_000, "▇▇▇▇▇▇▇░░░ 75%(750K/1M) ⚠ compact"),
@@ -194,8 +219,9 @@ mod tests {
         assert_eq!(
             warn,
             format!(
-                "{}▇▇▇{}░░░░░░░{} {} {}",
+                "{}▇▇▇{}┃{}░░░░░░{} {} {}",
                 style::WARN,
+                style::BAR_TICK,
                 style::BAR_EMPTY,
                 style::RESET,
                 style::paint(style::WARN, "32%(320K/1M)"),
@@ -267,8 +293,48 @@ mod tests {
     }
 
     #[test]
+    fn tick_stays_put_when_the_reported_percentage_is_a_whole_number() {
+        // 400K of 1M, from the first percentage that shows a tick up to a full window, rounded either way.
+        for used in (44_000..=400_000).step_by(1_000) {
+            let exact = f64::from(used) / 4_000.0;
+            for reported in [exact, exact.floor(), exact.round(), exact.ceil()] {
+                let percent = f64::from(used) / 10_000.0;
+                assert_eq!(
+                    tick_cell(percent, reported, 10),
+                    Some(4),
+                    "{used} {reported}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn no_tick_when_the_window_ends_with_the_bar_or_cannot_be_worked_out() {
+        assert_eq!(tick_cell(36.0, 36.0, 10), None, "auto-compact off");
+        assert_eq!(
+            tick_cell(35.6, 36.0, 10),
+            None,
+            "off, percentage rounded up"
+        );
+        assert_eq!(tick_cell(3.6, 9.0, 10), None, "too early to tell");
+        assert_eq!(tick_cell(0.0, 0.0, 10), None);
+        assert_eq!(tick_cell(0.0, 50.0, 10), None, "no token counts yet");
+        assert_eq!(tick_cell(36.0, 90.0, 0), None);
+        assert_eq!(tick_cell(36.0, 90.0, 1), None);
+    }
+
+    #[test]
+    fn tick_replaces_one_cell_even_when_the_window_is_overrun() {
+        let config = ContextConfig::default();
+        assert_eq!(
+            plain(&at(125.0, 500_000), &config),
+            "███┃█░░░░░ 50%(500K/1M) ⛔ /compact"
+        );
+    }
+
+    #[test]
     fn bar_fills_whole_cells_only_and_stays_within_its_width() {
-        let cells = |percent: f64, width: u8| style::strip(&bar(percent, width, Level::Safe));
+        let cells = |percent: f64, width: u8| style::strip(&bar(percent, width, Level::Safe, None));
         assert_eq!(cells(0.0, 10), "░░░░░░░░░░");
         assert_eq!(cells(9.9, 10), "░░░░░░░░░░");
         assert_eq!(cells(10.0, 10), "█░░░░░░░░░");

@@ -6,8 +6,9 @@ file, and counts subagents correctly.
 ![The status line on a 1M model in three states: normal, 312K with "compact", and 372K with "/compact"](docs/statusline.png)
 
 - **A warning before auto-compact.** The bar and the figures show the model's full window. The alerts follow the
-  auto-compact window: a 1M model that auto-compacts at 400K turns yellow at 300K and red at 360K. With auto-compact
-  off, the same thresholds apply to the full window.
+  auto-compact window: a 1M model that auto-compacts at 400K turns yellow at 300K and red at 360K. `┃` on the
+  bar marks where that window ends. With auto-compact off, there is no mark and the same thresholds apply to the full
+  window.
 - **Subagent tokens and cost.** Session cost includes subagents. Token totals are read from the main transcript and
   every subagent transcript, each API message counted once (a transcript repeats a message on several lines, and a
   forked subagent starts with a copy of its parent's message).
@@ -95,7 +96,7 @@ keep_days = 7
 | id | shows |
 | --- | --- |
 | `project` | folder and git branch, `*` when there are uncommitted changes |
-| `context` | context in use against the model's full window; `⚠ compact` at `warn`, `⛔ /compact` at `danger` |
+| `context` | context in use against the model's full window; `┃` where the auto-compact window ends; `⚠ compact` at `warn`, `⛔ /compact` at `danger` |
 | `duration` | session wall-clock time |
 | `tasks` | completed / total tasks |
 | `model` | model and reasoning effort |
@@ -158,8 +159,8 @@ cargo test
 cognirail-rust-lint-config check    # https://github.com/cognirail/rust-lint-config
 ```
 
-To release, set the same version in `Cargo.toml` and `.claude-plugin/plugin.json`, merge, and push the tag
-`v<version>`: CI builds the four binaries and publishes them.
+To release, set the same version in `Cargo.toml` and `.claude-plugin/plugin.json`, describe the changes in
+[CHANGELOG.md](./CHANGELOG.md), merge, and push the tag `v<version>`: CI builds the four binaries and publishes them.
 
 A widget is one file in `src/widgets/` and one line in `BUILTIN`; an integration is one file in `src/integrations/`
 and one line in `ALL`.
