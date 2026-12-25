@@ -146,7 +146,7 @@ that talks to the network its own timeout (`curl --max-time 2 …`).
   configure page.
 - It does not read credentials and makes no network requests. Only the installer does: it downloads the binary and its
   SHA-256 from this repository's GitHub Releases. The plugin runs the installer when a session starts, and downloads
-  only when its version changed.
+  only when its binary is missing or is not the plugin's version.
 - `NO_COLOR` turns colors off.
 
 ## Development
