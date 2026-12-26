@@ -21,6 +21,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `bar_partial = "▏▎▍▌▋▊▉"` moves the bar in eighths of a cell. On a 1M model that auto-compacts at 400K the bar
   filled a cell three times before compacting; now it moves every 12.5K tokens up to 300K. The cell after that holds
   the auto-compact mark, so over the last 100K the bar stands still and only its colour changes.
+- `bar_track = "#222a3a"` puts a color behind the bar. A partly filled cell leaves the rest of its cell to the
+  terminal's background, which shows as a gap before the first `░`; with a track color and `bar_empty = " "` the bar is
+  one piece.
 - `bar_warn_fill = "▇"` brings back the lower yellow bar of 0.1.1, for terminals where yellow looks taller than green
   and red.
 

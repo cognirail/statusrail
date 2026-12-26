@@ -88,6 +88,8 @@ bar_fill = "█"                # one character for a filled cell
 bar_partial = ""              # "▏▎▍▌▋▊▉" moves the bar in eighths of a cell; "" fills whole cells only
 bar_empty = "░"
 bar_tick = "┃"                # where the auto-compact window ends
+# bar_track = "#222a3a"       # color behind the bar; none when not set. With bar_partial, set it and use
+                              # bar_empty = " ": the rest of a partly filled cell then looks like an empty cell
 
 [tokens]
 sub_label = "sub"

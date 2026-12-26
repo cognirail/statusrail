@@ -36,6 +36,8 @@ pub enum Kind {
     },
     /// A [`crate::config::Threshold`].
     Threshold,
+    /// A [`crate::style::Color`], or not set.
+    OptionalColor,
 }
 
 /// A type a setting can have.

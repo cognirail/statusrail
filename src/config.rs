@@ -297,7 +297,18 @@ mod tests {
         assert_eq!(config.context.bar_partial, "▏▎▍▌▋▊▉");
         let back: Config = toml::from_str(&config.to_toml().unwrap()).unwrap();
         assert_eq!(back, config);
-        for bad in ["bar_fill = \"██\"", "bar_empty = \"\"", "bar_tick = 1"] {
+        let tracked: Config =
+            toml::from_str("[context]\nbar_empty = \" \"\nbar_track = \"#222a3a\"").unwrap();
+        assert!(tracked.context.bar_track.is_some());
+        let back: Config = toml::from_str(&tracked.to_toml().unwrap()).unwrap();
+        assert_eq!(back, tracked);
+        for bad in [
+            "bar_fill = \"██\"",
+            "bar_empty = \"\"",
+            "bar_tick = 1",
+            "bar_track = \"\"",
+            "bar_track = \"blue\"",
+        ] {
             assert!(
                 toml::from_str::<Config>(&format!("[context]\n{bad}")).is_err(),
                 "{bad}"

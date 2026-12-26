@@ -248,6 +248,7 @@ const EN = {
   percentRange: '{what} must be above 0 and at most 100 percent.',
   oneCharacter: '{what} must be exactly one character.',
   oneCharacterOrEmpty: '{what} must be one character, or empty.',
+  colorOrEmpty: '{what} must be a color like #222a3a, or empty.',
   generalLegend: 'General',
   unitPercent: '% of the auto-compact window',
   unitTokens: 'tokens',
@@ -355,6 +356,7 @@ const ZH = {
   percentRange: '{what}必须大于 0 且不超过 100（百分比）。',
   oneCharacter: '{what}必须恰好是一个字符。',
   oneCharacterOrEmpty: '{what}必须是一个字符，或者留空。',
+  colorOrEmpty: '{what}必须是 #222a3a 这样的颜色，或者留空。',
   whatTtl: '{id} 的缓存时间',
   whatTimeout: '{id} 的超时时间',
   theCustomWidget: '该自定义组件',
@@ -451,6 +453,7 @@ const ZH_OPTIONS = {
   'context.bar_partial': ['部分填充的格', '从最空到最满依次写：`▏▎▍▌▋▊▉` 让进度条按 1/8 格前进。留空则只按整格填充。'],
   'context.bar_empty': ['未用格', ''],
   'context.bar_tick': ['auto-compact 标记', 'auto-compact 窗口结束的位置。'],
+  'context.bar_track': ['轨道底色', '进度条背后的颜色，例如 `#222a3a`。用了部分填充的格时，设上它并把未用格改成空格：部分填充的格剩下的那一段就和未用格是同一种颜色。留空则进度条背后不上色。'],
   'tokens.sub_label': ['subagent 标签', '显示在 subagent 合计之前，例如 `tok 24.9M +sub 7.6M`。'],
   'spend.keep_days': ['会话基线保留天数', '超过这个天数的会话成本基线会被清除。'],
 };
@@ -561,6 +564,7 @@ function optionText(table, option) {
 const toField = {
   glyph: (raw) => raw,
   optional_glyph: (raw) => raw ?? '',
+  optional_color: (raw) => raw ?? '',
   text: (raw) => raw,
   whole: (raw) => String(raw),
   threshold: (raw) => (typeof raw === 'string' && raw.trim().endsWith('%')
@@ -624,6 +628,14 @@ function configFromModel(model) {
       const characters = [...raw];
       if (characters.length > 1) errors.push({ path, message: msg('oneCharacterOrEmpty', { what }) });
       return characters[0];
+    },
+    optional_color: (path, raw, what) => {
+      const color = raw.trim();
+      const digits = [...color.slice(1)];
+      const valid = color[0] === '#' && digits.length === 6
+        && digits.every((digit) => '0123456789abcdefABCDEF'.includes(digit));
+      if (color !== '' && !valid) errors.push({ path, message: msg('colorOrEmpty', { what }) });
+      return valid ? color : undefined;
     },
     text: (path, raw) => raw,
     whole: (path, raw, what, option) => whole(path, raw, option.min, option.max, what),
@@ -1203,17 +1215,21 @@ const previewNode = $('preview');
 let previewTimer = 0;
 let previewRun = 0;
 
-/* Only what style.rs emits: 24-bit foreground, dim, reset. Text goes in as text nodes, never as markup. */
+/* Only what style.rs emits: 24-bit foreground and background, dim, reset. Text goes in as text nodes, never as
+   markup. */
 function paintAnsi(text) {
   const fragment = document.createDocumentFragment();
   let color = '';
+  let behind = '';
   let dim = false;
   const emit = (piece) => {
     if (piece === '') return;
     const span = el('span', dim ? 'dim' : '', piece);
     if (color) span.style.color = color;
+    if (behind) span.style.backgroundColor = behind;
     fragment.append(span);
   };
+  const rgb = (codes, at) => `rgb(${codes[at + 2] || 0}, ${codes[at + 3] || 0}, ${codes[at + 4] || 0})`;
   const pieces = text.split('\x1b[');
   emit(pieces[0]);
   for (const piece of pieces.slice(1)) {
@@ -1222,12 +1238,14 @@ function paintAnsi(text) {
     if (piece[end] === 'm') {
       const codes = piece.slice(0, end).split(';').map(Number);
       for (let i = 0; i < codes.length; i += 1) {
-        if (codes[i] === 0) { color = ''; dim = false; }
+        if (codes[i] === 0) { color = ''; behind = ''; dim = false; }
         if (codes[i] === 2) dim = true;
         if (codes[i] === 22) dim = false;
         if (codes[i] === 39) color = '';
-        if (codes[i] === 38 && codes[i + 1] === 2) {
-          color = `rgb(${codes[i + 2] || 0}, ${codes[i + 3] || 0}, ${codes[i + 4] || 0})`;
+        if (codes[i] === 49) behind = '';
+        if ((codes[i] === 38 || codes[i] === 48) && codes[i + 1] === 2) {
+          if (codes[i] === 38) color = rgb(codes, i);
+          else behind = rgb(codes, i);
           i += 4;
         }
       }

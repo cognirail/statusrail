@@ -10,7 +10,7 @@ use crate::config::Threshold;
 use crate::format;
 use crate::input::ContextWindow;
 use crate::settings::settings;
-use crate::style;
+use crate::style::{self, Color};
 
 pub const SPEC: Spec = Spec {
     id: "context",
@@ -32,6 +32,7 @@ settings! {
         bar_partial: String = String::new(), "Partly filled cell", "From least to most full: `▏▎▍▌▋▊▉` moves the bar in eighths of a cell. Empty: whole cells only.";
         bar_empty: char = '░', "Empty cell", "";
         bar_tick: char = '┃', "Auto-compact mark", "Where the auto-compact window ends.";
+        bar_track: Option<Color> = None, "Track color", "The color behind the bar, like `#222a3a`. With partly filled cells, set it and make the empty cell a space: the rest of a partly filled cell then looks like an empty cell. Empty: no color behind the bar.";
     }
 }
 
@@ -149,7 +150,9 @@ fn bar(percent: f64, config: &ContextConfig, level: Level, tick: Option<u8>) -> 
         Level::Warn => config.bar_warn_fill.unwrap_or(config.bar_fill),
         Level::Safe | Level::Danger => config.bar_fill,
     };
-    let mut bar = String::new();
+    // Behind every cell: a cell holds one glyph, so what a partly filled cell leaves uncovered can only be colored
+    // from behind, and the empty cells have to get their color the same way to match it.
+    let mut bar = config.bar_track.map(Color::background).unwrap_or_default();
     let mut color = "";
     for cell in 1..=config.bar_width {
         let (cell_color, glyph) = if tick == Some(cell) {
@@ -437,6 +440,29 @@ mod tests {
             plain(&at(87.5, 350_000), &config),
             "███┃░░░░░░ 35%(350K/1M) ⚠ compact",
             "the tick's cell is half covered"
+        );
+    }
+
+    #[test]
+    fn track_color_is_behind_the_whole_bar_and_ends_with_it() {
+        let track = Color::try_from("#222a3a".to_owned()).unwrap();
+        let config = ContextConfig {
+            bar_partial: "▏▎▍▌▋▊▉".to_owned(),
+            bar_empty: ' ',
+            bar_track: Some(track),
+            ..ContextConfig::default()
+        };
+        assert_eq!(
+            text(&at(62.5, 250_000), &config),
+            format!(
+                "{}{}██▌{}┃{}      {} {}",
+                track.background(),
+                style::SAFE,
+                style::BAR_TICK,
+                style::BAR_EMPTY,
+                style::RESET,
+                style::paint(style::SAFE, "25%(250K/1M)")
+            )
         );
     }
 
