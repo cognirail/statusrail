@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.2] - 2026-12-26
 
 ### Fixed
 
@@ -36,5 +36,6 @@ First release: a status line for Claude Code in one native binary, set up by one
 - `statusrail configure`: a local page, in English or Chinese, to arrange widgets and change thresholds.
 - Prebuilt binaries for macOS and Linux on ARM64 and x86-64, an install script, and a Claude Code plugin.
 
+[0.1.2]: https://github.com/cognirail/statusrail/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/cognirail/statusrail/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cognirail/statusrail/releases/tag/v0.1.0
