@@ -681,6 +681,30 @@ mod tests {
     }
 
     #[test]
+    fn the_page_has_a_field_for_every_kind_of_setting() {
+        let to_field = table("const toField = {");
+        let (_, rest) = PAGE.split_once("const fromField = {").unwrap();
+        let (from_field, _) = rest.split_once("\n  };").unwrap();
+        let declared = GeneralConfig::OPTIONS.iter().chain(
+            crate::widgets::catalog()
+                .into_iter()
+                .flat_map(|entry| entry.options),
+        );
+        for option in declared {
+            let sent = serde_json::to_value(option).unwrap();
+            let kind = sent["kind"].as_str().unwrap();
+            assert!(
+                to_field.contains(&format!("\n  {kind}: (")),
+                "the page cannot show a {kind:?} setting"
+            );
+            assert!(
+                from_field.contains(&format!("\n    {kind}: (")),
+                "the page cannot read a {kind:?} setting"
+            );
+        }
+    }
+
+    #[test]
     fn every_text_of_the_page_has_a_chinese_version() {
         let (english, chinese) = (table("const EN = {"), table("const ZH = {"));
         let has = |table: &str, key: &str| table.contains(&format!("\n  {key}: "));

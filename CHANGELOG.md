@@ -19,7 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The context bar's characters are settings: `bar_fill`, `bar_warn_fill`, `bar_empty`, `bar_tick` and `bar_partial`
   under `[context]`, and on the configure page. The defaults draw the bar as before.
 - `bar_partial = "▏▎▍▌▋▊▉"` moves the bar in eighths of a cell. On a 1M model that auto-compacts at 400K the bar
-  filled a cell three times before compacting; now it moves every 12.5K tokens.
+  filled a cell three times before compacting; now it moves every 12.5K tokens up to 300K. The cell after that holds
+  the auto-compact mark, so over the last 100K the bar stands still and only its colour changes.
 - `bar_warn_fill = "▇"` brings back the lower yellow bar of 0.1.1, for terminals where yellow looks taller than green
   and red.
 
