@@ -102,7 +102,7 @@ fn render_line(ctx: &Ctx<'_>, ids: &[String], mode: Mode) -> String {
             .filter_map(|handle| handle.join().ok().flatten())
             .collect()
     });
-    let separator = style::paint(style::DIM, &ctx.config.separator);
+    let separator = style::paint(style::DIM, &ctx.config.general.separator);
     parts.join(&separator)
 }
 

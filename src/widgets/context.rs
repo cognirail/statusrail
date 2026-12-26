@@ -6,9 +6,10 @@
 //! window ends, which is why the bar can turn red while it is still mostly empty.
 
 use super::{Ctx, Spec};
-use crate::config::{ContextConfig, Threshold};
+use crate::config::Threshold;
 use crate::format;
 use crate::input::ContextWindow;
+use crate::settings::settings;
 use crate::style;
 
 pub const SPEC: Spec = Spec {
@@ -16,8 +17,23 @@ pub const SPEC: Spec = Spec {
     label: "Context",
     description: "Context in use against the model's window, with a compact hint as auto-compact gets close.",
     sample: "███┃░░░░░░ 31%(312K/1M) ⚠ compact",
+    options: ContextConfig::OPTIONS,
     render: |ctx| Some(render(ctx)),
 };
+
+settings! {
+    /// The `[context]` table of the config file.
+    pub struct ContextConfig {
+        warn: Threshold = Threshold::Percent(75.0), "Warn threshold", "Turns yellow and suggests compacting soon.";
+        danger: Threshold = Threshold::Percent(90.0), "Danger threshold", "Turns red and shows the `/compact` command.";
+        bar_width: u8 = 10, "Progress bar width (characters)", "";
+        bar_fill: char = '█', "Filled cell", "";
+        bar_warn_fill: Option<char> = None, "Filled cell while yellow", "Empty: the same as the filled cell. `▇` stands a little lower, for terminals where yellow looks taller.";
+        bar_partial: String = String::new(), "Partly filled cell", "From least to most full: `▏▎▍▌▋▊▉` moves the bar in eighths of a cell. Empty: whole cells only.";
+        bar_empty: char = '░', "Empty cell", "";
+        bar_tick: char = '┃', "Auto-compact mark", "Where the auto-compact window ends.";
+    }
+}
 
 /// Below this `used_percentage` the auto-compact window is not worked out: a whole-number percentage is too coarse.
 const MIN_TICK_PERCENT: f64 = 10.0;
@@ -54,7 +70,7 @@ fn render(ctx: &Ctx<'_>) -> String {
 
 fn text(window: &ContextWindow, config: &ContextConfig) -> String {
     let Some(compact_percent) = window.used_percentage else {
-        let empty = bar(0.0, config.bar_width, Level::Safe, None);
+        let empty = bar(0.0, config, Level::Safe, None);
         return format!("{empty} {}", style::paint(style::DIM, "0%(-/-)"));
     };
     let used = used_tokens(window);
@@ -76,7 +92,7 @@ fn text(window: &ContextWindow, config: &ContextConfig) -> String {
     let tick = tick_cell(percent, compact_percent, config.bar_width);
     format!(
         "{} {}{hint}",
-        bar(percent, config.bar_width, level, tick),
+        bar(percent, config, level, tick),
         style::paint(level.color(), &figures)
     )
 }
@@ -127,27 +143,47 @@ fn level(config: &ContextConfig, compact_percent: f64, used: u64) -> Level {
     }
 }
 
-fn bar(percent: f64, width: u8, level: Level, tick: Option<u8>) -> String {
-    let covered = percent * f64::from(width) / 100.0;
+fn bar(percent: f64, config: &ContextConfig, level: Level, tick: Option<u8>) -> String {
+    let covered = percent * f64::from(config.bar_width) / 100.0;
+    let fill = match level {
+        Level::Warn => config.bar_warn_fill.unwrap_or(config.bar_fill),
+        Level::Safe | Level::Danger => config.bar_fill,
+    };
     let mut bar = String::new();
     let mut color = "";
-    for cell in 1..=width {
+    for cell in 1..=config.bar_width {
         let (cell_color, glyph) = if tick == Some(cell) {
-            (style::BAR_TICK, "┃")
+            (style::BAR_TICK, config.bar_tick)
         } else if covered >= f64::from(cell) {
-            // Every level fills with the same glyph: a shorter one stands lower than the empty cells next to it.
-            (level.color(), "█")
+            (level.color(), fill)
+        } else if let Some(glyph) =
+            partial_glyph(&config.bar_partial, covered - f64::from(cell) + 1.0)
+        {
+            (level.color(), glyph)
         } else {
-            (style::BAR_EMPTY, "░")
+            (style::BAR_EMPTY, config.bar_empty)
         };
         if cell_color != color {
             bar.push_str(cell_color);
             color = cell_color;
         }
-        bar.push_str(glyph);
+        bar.push(glyph);
     }
     bar.push_str(style::RESET);
     bar
+}
+
+/// The glyph for a cell of which `share` is covered: the fullest of `partial`'s glyphs that `share` has reached.
+/// `None` before the first one. The glyphs split a cell into one more step than there are of them; the last step is
+/// the full cell.
+fn partial_glyph(partial: &str, share: f64) -> Option<char> {
+    let steps = f64::from(u32::try_from(partial.chars().count()).ok()?) + 1.0;
+    partial
+        .chars()
+        .zip(1_u32..)
+        .take_while(|(_, step)| share * steps >= f64::from(*step))
+        .last()
+        .map(|(glyph, _)| glyph)
 }
 
 #[cfg(test)]
@@ -331,8 +367,88 @@ mod tests {
     }
 
     #[test]
+    fn bar_style_comes_from_the_config() {
+        let lower_warn = ContextConfig {
+            bar_warn_fill: Some('▇'),
+            ..ContextConfig::default()
+        };
+        let cases = [
+            (74.0, 296_000, "██░┃░░░░░░ 30%(296K/1M)"),
+            (80.0, 320_000, "▇▇▇┃░░░░░░ 32%(320K/1M) ⚠ compact"),
+            (95.0, 380_000, "███┃░░░░░░ 38%(380K/1M) ⛔ /compact"),
+        ];
+        for (percent, used, expected) in cases {
+            assert_eq!(plain(&at(percent, used), &lower_warn), expected);
+        }
+        let squares = ContextConfig {
+            bar_fill: '■',
+            bar_empty: '□',
+            bar_tick: '|',
+            ..ContextConfig::default()
+        };
+        assert_eq!(
+            plain(&at(80.0, 320_000), &squares),
+            "■■■|□□□□□□ 32%(320K/1M) ⚠ compact"
+        );
+    }
+
+    #[test]
+    fn partial_glyphs_move_the_bar_within_a_cell() {
+        let cells = |percent: f64, partial: &str| {
+            let config = ContextConfig {
+                bar_partial: partial.to_owned(),
+                ..ContextConfig::default()
+            };
+            style::strip(&bar(percent, &config, Level::Safe, None))
+        };
+        let eighths = "▏▎▍▌▋▊▉";
+        assert_eq!(cells(0.0, eighths), "░░░░░░░░░░");
+        assert_eq!(cells(1.0, eighths), "░░░░░░░░░░");
+        assert_eq!(cells(1.25, eighths), "▏░░░░░░░░░");
+        assert_eq!(cells(20.0, eighths), "██░░░░░░░░");
+        assert_eq!(cells(25.0, eighths), "██▌░░░░░░░");
+        assert_eq!(cells(29.9, eighths), "██▉░░░░░░░");
+        assert_eq!(cells(100.0, eighths), "██████████");
+        assert_eq!(cells(-5.0, eighths), "░░░░░░░░░░");
+        assert_eq!(cells(f64::NAN, eighths), "░░░░░░░░░░");
+        assert_eq!(cells(24.9, "▌"), "██░░░░░░░░", "one glyph: half cells");
+        assert_eq!(cells(25.0, "▌"), "██▌░░░░░░░");
+        assert_eq!(cells(29.9, ""), "██░░░░░░░░", "no glyphs: whole cells");
+    }
+
+    #[test]
+    fn partial_cell_takes_the_level_color_and_the_tick_keeps_its_cell() {
+        let config = ContextConfig {
+            bar_partial: "▏▎▍▌▋▊▉".to_owned(),
+            ..ContextConfig::default()
+        };
+        assert_eq!(
+            text(&at(62.5, 250_000), &config),
+            format!(
+                "{}██▌{}┃{}░░░░░░{} {}",
+                style::SAFE,
+                style::BAR_TICK,
+                style::BAR_EMPTY,
+                style::RESET,
+                style::paint(style::SAFE, "25%(250K/1M)")
+            )
+        );
+        assert_eq!(
+            plain(&at(87.5, 350_000), &config),
+            "███┃░░░░░░ 35%(350K/1M) ⚠ compact",
+            "the tick's cell is half covered"
+        );
+    }
+
+    #[test]
     fn bar_fills_whole_cells_only_and_stays_within_its_width() {
-        let cells = |percent: f64, width: u8| style::strip(&bar(percent, width, Level::Safe, None));
+        let cells = |percent: f64, width: u8| {
+            let config = ContextConfig {
+                bar_width: width,
+                ..ContextConfig::default()
+            };
+            style::strip(&bar(percent, &config, Level::Safe, None))
+        };
         assert_eq!(cells(0.0, 10), "░░░░░░░░░░");
         assert_eq!(cells(9.9, 10), "░░░░░░░░░░");
         assert_eq!(cells(10.0, 10), "█░░░░░░░░░");

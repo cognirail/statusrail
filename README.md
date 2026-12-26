@@ -70,17 +70,24 @@ button at the top right switches and remembers the choice.
 The same file by hand:
 
 ```toml
-refresh_interval = 5          # seconds; applied by `statusrail setup`
-separator = " │ "
 lines = [
   ["project", "context", "duration", "tasks"],
   ["model", "tokens", "limits", "spend", "integrations"],
 ]
 
+[general]
+refresh_interval = 5          # seconds; applied by `statusrail setup`
+separator = " │ "
+
 [context]
 warn = "75%"                  # share of the auto-compact window, or a token count: 300000, "300K"
 danger = "90%"
 bar_width = 10
+bar_fill = "█"                # one character for a filled cell
+# bar_warn_fill = "▇"         # filled cells while yellow; bar_fill when not set. ▇ stands a little lower
+bar_partial = ""              # "▏▎▍▌▋▊▉" moves the bar in eighths of a cell; "" fills whole cells only
+bar_empty = "░"
+bar_tick = "┃"                # where the auto-compact window ends
 
 [tokens]
 sub_label = "sub"
@@ -164,6 +171,18 @@ To release, set the same version in `Cargo.toml` and `.claude-plugin/plugin.json
 
 A widget is one file in `src/widgets/` and one line in `BUILTIN`; an integration is one file in `src/integrations/`
 and one line in `ALL`.
+
+A setting is one line in the `settings!` block of the table it belongs to: its key, type, default, and the label and
+hint the configure page shows.
+
+```rust
+bar_fill: char = '█', "Filled cell", "";
+```
+
+The config file accepts the key, and the configure page shows a field for it, from that line alone. The Chinese label
+goes in `ZH_OPTIONS` in `assets/configurator.html`; a test fails when it is missing. A widget's first setting also
+needs the table: a `settings!` block in the widget's file, `options: <Table>::OPTIONS` in its `SPEC`, and a field
+named after the widget's id in `Config`.
 
 ## License
 

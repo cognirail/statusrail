@@ -2,6 +2,7 @@
 
 use super::{Ctx, Spec};
 use crate::format;
+use crate::settings::settings;
 use crate::style::{self, INFO, SECONDARY};
 use crate::transcript::Scan;
 
@@ -11,8 +12,16 @@ pub const SPEC: Spec = Spec {
     description: "Tokens used by the main agent and by subagents, each message counted once. Ends with … while a \
                   large transcript is still being read.",
     sample: "tok 24.9M +sub 7.6M",
+    options: TokensConfig::OPTIONS,
     render,
 };
+
+settings! {
+    /// The `[tokens]` table of the config file.
+    pub struct TokensConfig {
+        sub_label: String = "sub".to_owned(), "Subagent label", "Goes in front of the subagent total, as in `tok 24.9M +sub 7.6M`.";
+    }
+}
 
 fn render(ctx: &Ctx<'_>) -> Option<String> {
     text(ctx.scan(), &ctx.config.tokens.sub_label)

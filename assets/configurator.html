@@ -214,69 +214,9 @@
 
     <section aria-labelledby="settings-heading">
       <h2 id="settings-heading" data-t="settingsHeading">Settings</h2>
-      <fieldset class="group">
-        <legend data-t="generalLegend">General</legend>
-        <div class="field">
-          <label for="refresh" data-t="refreshLabel">Refresh interval (seconds)</label>
-          <input id="refresh" type="number" min="1" step="1" inputmode="numeric" data-path="refresh_interval">
-          <p class="error" data-error-for="refresh_interval"></p>
-          <p class="hint" data-t="refreshHint">Re-renders on a timer, so cost and tokens keep moving while only subagents are working. Claude Code picks up a new value after you run <code>statusrail setup</code>.</p>
-        </div>
-        <div class="field">
-          <label for="separator" data-t="separatorLabel">Separator</label>
-          <input id="separator" type="text" class="mono short" data-path="separator" spellcheck="false" autocomplete="off">
-          <p class="hint" data-t="separatorHint">Printed between widgets. Spaces count.</p>
-        </div>
-      </fieldset>
-      <fieldset class="group">
-        <legend data-t="contextLegend">Context widget</legend>
-        <div class="field">
-          <label for="warn" data-t="warnLabel">Warn at</label>
-          <div class="pair">
-            <input id="warn" type="number" min="0" step="any" inputmode="decimal" data-path="context.warn.value">
-            <select aria-label="Warn threshold unit" data-t-aria-label="warnUnitLabel" data-path="context.warn.unit">
-              <option value="percent" data-t="unitPercent">% of the auto-compact window</option>
-              <option value="tokens" data-t="unitTokens">tokens</option>
-            </select>
-          </div>
-          <p class="error" data-error-for="context.warn.value"></p>
-          <p class="hint" data-t="warnHint">Turns yellow and suggests compacting soon.</p>
-        </div>
-        <div class="field">
-          <label for="danger" data-t="dangerLabel">Danger at</label>
-          <div class="pair">
-            <input id="danger" type="number" min="0" step="any" inputmode="decimal" data-path="context.danger.value">
-            <select aria-label="Danger threshold unit" data-t-aria-label="dangerUnitLabel" data-path="context.danger.unit">
-              <option value="percent" data-t="unitPercent">% of the auto-compact window</option>
-              <option value="tokens" data-t="unitTokens">tokens</option>
-            </select>
-          </div>
-          <p class="error" data-error-for="context.danger.value"></p>
-          <p class="hint" data-t="dangerHint">Turns red and shows the <code>/compact</code> command.</p>
-        </div>
-        <div class="field">
-          <label for="bar-width" data-t="barWidthLabel">Progress bar width (characters)</label>
-          <input id="bar-width" type="number" min="0" max="255" step="1" inputmode="numeric" data-path="context.bar_width">
-          <p class="error" data-error-for="context.bar_width"></p>
-        </div>
-      </fieldset>
-      <fieldset class="group">
-        <legend data-t="tokensLegend">Tokens widget</legend>
-        <div class="field">
-          <label for="sub-label" data-t="subLabel">Subagent label</label>
-          <input id="sub-label" type="text" class="mono short" data-path="tokens.sub_label" spellcheck="false" autocomplete="off">
-          <p class="hint" data-t="subHint">Goes in front of the subagent total, as in <code>tok 24.9M +sub 7.6M</code>.</p>
-        </div>
-      </fieldset>
-      <fieldset class="group">
-        <legend data-t="spendLegend">Spend widget</legend>
-        <div class="field">
-          <label for="keep-days" data-t="keepDaysLabel">Keep session baselines for (days)</label>
-          <input id="keep-days" type="number" min="0" step="1" inputmode="numeric" data-path="spend.keep_days">
-          <p class="error" data-error-for="spend.keep_days"></p>
-          <p class="hint" data-t="keepDaysHint">Per-session cost baselines older than this are dropped.</p>
-        </div>
-      </fieldset>
+      <!-- One group per table of the config file that has settings: `general`, then each widget's. Built by
+           renderSections from what the server declares. -->
+      <div id="sections"></div>
     </section>
   </main>
 </div>
@@ -306,11 +246,12 @@ const EN = {
   rangeBetween: 'from {min} to {max}',
   inTokens: '{what} (tokens)',
   percentRange: '{what} must be above 0 and at most 100 percent.',
-  whatWarn: 'Warn threshold',
-  whatDanger: 'Danger threshold',
-  whatBarWidth: 'Progress bar width',
-  whatRefresh: 'Refresh interval',
-  whatKeepDays: 'Days to keep baselines',
+  oneCharacter: '{what} must be exactly one character.',
+  oneCharacterOrEmpty: '{what} must be one character, or empty.',
+  generalLegend: 'General',
+  unitPercent: '% of the auto-compact window',
+  unitTokens: 'tokens',
+  unitOf: '{what}: unit',
   whatTtl: 'Cache time of {id}',
   whatTimeout: 'Timeout of {id}',
   theCustomWidget: 'the custom widget',
@@ -399,26 +340,9 @@ const ZH = {
   addCustom: '添加自定义组件',
   settingsHeading: '设置',
   generalLegend: '通用',
-  refreshLabel: '刷新间隔（秒）',
-  refreshHint: '按定时器重新渲染，这样只有 subagent 在工作时成本和 token 也会继续更新。修改后要运行 <code>statusrail setup</code>，Claude Code 才会用上新值。',
-  separatorLabel: '分隔符',
-  separatorHint: '显示在组件之间，空格也算在内。',
-  contextLegend: '上下文组件',
-  warnLabel: '提醒阈值',
-  warnUnitLabel: '提醒阈值的单位',
   unitPercent: '%（占自动压缩窗口）',
   unitTokens: 'token 数',
-  warnHint: '达到后变黄，并提示尽快压缩。',
-  dangerLabel: '危险阈值',
-  dangerUnitLabel: '危险阈值的单位',
-  dangerHint: '达到后变红，并显示 <code>/compact</code> 命令。',
-  barWidthLabel: '进度条宽度（字符数）',
-  tokensLegend: 'Token 组件',
-  subLabel: 'subagent 标签',
-  subHint: '显示在 subagent 合计之前，例如 <code>tok 24.9M +sub 7.6M</code>。',
-  spendLegend: '花费组件',
-  keepDaysLabel: '会话基线保留天数',
-  keepDaysHint: '超过这个天数的会话成本基线会被清除。',
+  unitOf: '{what}的单位',
 
   kindIntegration: '检测到才显示',
   kindCustom: '自定义',
@@ -429,11 +353,8 @@ const ZH = {
   rangeBetween: '在 {min} 到 {max} 之间',
   inTokens: '{what}（token 数）',
   percentRange: '{what}必须大于 0 且不超过 100（百分比）。',
-  whatWarn: '提醒阈值',
-  whatDanger: '危险阈值',
-  whatBarWidth: '进度条宽度',
-  whatRefresh: '刷新间隔',
-  whatKeepDays: '基线保留天数',
+  oneCharacter: '{what}必须恰好是一个字符。',
+  oneCharacterOrEmpty: '{what}必须是一个字符，或者留空。',
   whatTtl: '{id} 的缓存时间',
   whatTimeout: '{id} 的超时时间',
   theCustomWidget: '该自定义组件',
@@ -517,6 +438,23 @@ const ZH_WIDGETS = {
   ponytail: ['ponytail', 'ponytail 复用已有定义、没有新写代码的次数：本会话和今天。它的日志存在时显示。'],
 };
 
+/* Chinese label and hint of the settings the server declares, by `table.key`. One that is missing here shows the
+   server's English. Text between backticks is set as code. */
+const ZH_OPTIONS = {
+  'general.refresh_interval': ['刷新间隔（秒）', '按定时器重新渲染，这样只有 subagent 在工作时成本和 token 也会继续更新。修改后要运行 `statusrail setup`，Claude Code 才会用上新值。'],
+  'general.separator': ['分隔符', '显示在组件之间，空格也算在内。'],
+  'context.warn': ['提醒阈值', '达到后变黄，并提示尽快压缩。'],
+  'context.danger': ['危险阈值', '达到后变红，并显示 `/compact` 命令。'],
+  'context.bar_width': ['进度条宽度（字符数）', ''],
+  'context.bar_fill': ['已用格', ''],
+  'context.bar_warn_fill': ['黄色时的已用格', '留空则与已用格相同。`▇` 略矮一点，适合黄色看起来偏高的终端。'],
+  'context.bar_partial': ['部分填充的格', '从最空到最满依次写：`▏▎▍▌▋▊▉` 让进度条按 1/8 格前进。留空则只按整格填充。'],
+  'context.bar_empty': ['未用格', ''],
+  'context.bar_tick': ['auto-compact 标记', 'auto-compact 窗口结束的位置。'],
+  'tokens.sub_label': ['subagent 标签', '显示在 subagent 合计之前，例如 `tok 24.9M +sub 7.6M`。'],
+  'spend.keep_days': ['会话基线保留天数', '超过这个天数的会话成本基线会被清除。'],
+};
+
 /* A cookie, not localStorage: the port changes on every run, and storage is per port while a cookie is per host. */
 const LANGUAGE_COOKIE = 'statusrail_language';
 
@@ -560,6 +498,7 @@ const REF = '\u0001';
 const refOf = (widget) => `${REF}${widget.key}`;
 
 const state = {
+  general: [],         // the settings of the `general` table, as the server declares them
   catalog: [],
   defaults: null,
   model: null,
@@ -601,21 +540,42 @@ function el(tag, className, text) {
 
 /* ---------- model <-> config ---------- */
 
-function modelFromConfig(config) {
-  const threshold = (raw) => (typeof raw === 'string' && raw.trim().endsWith('%')
+/* The tables of the config file that have settings, in the order of the form: `general`, then each widget's.
+   The server declares every setting: its key, label, hint and `kind`. */
+function sections() {
+  return [
+    { table: 'general', options: state.general },
+    ...state.catalog
+      .filter((entry) => entry.options.length > 0)
+      .map((entry) => ({ table: entry.id, options: entry.options })),
+  ];
+}
+
+/* A setting's label and hint in the current language. */
+function optionText(table, option) {
+  const chinese = language === 'zh' && ZH_OPTIONS[`${table}.${option.key}`];
+  return chinese ? { label: chinese[0], hint: chinese[1] } : { label: option.label, hint: option.hint };
+}
+
+/* By `kind`: a setting's value in the config as the form holds it. */
+const toField = {
+  glyph: (raw) => raw,
+  optional_glyph: (raw) => raw ?? '',
+  text: (raw) => raw,
+  whole: (raw) => String(raw),
+  threshold: (raw) => (typeof raw === 'string' && raw.trim().endsWith('%')
     ? { value: raw.trim().slice(0, -1), unit: 'percent' }
-    : { value: String(raw), unit: 'tokens' });
+    : { value: String(raw), unit: 'tokens' }),
+};
+
+function modelFromConfig(config) {
+  const tables = sections().map(({ table, options }) => [
+    table,
+    Object.fromEntries(options.map((option) => [option.key, toField[option.kind](config[table][option.key])])),
+  ]);
   return {
-    refresh_interval: String(config.refresh_interval),
-    separator: config.separator,
+    ...Object.fromEntries(tables),
     lines: config.lines.map((line) => [...line]),
-    context: {
-      warn: threshold(config.context.warn),
-      danger: threshold(config.context.danger),
-      bar_width: String(config.context.bar_width),
-    },
-    tokens: { sub_label: config.tokens.sub_label },
-    spend: { keep_days: String(config.spend.keep_days) },
     custom: config.custom.map((widget) => ({
       key: nextKey++,
       id: widget.id,
@@ -652,11 +612,32 @@ function configFromModel(model) {
     }
     return `${number}%`;
   };
-  const context = {
-    warn: threshold('context.warn.value', model.context.warn, msg('whatWarn')),
-    danger: threshold('context.danger.value', model.context.danger, msg('whatDanger')),
-    bar_width: whole('context.bar_width', model.context.bar_width, 0, 255, msg('whatBarWidth')),
+  // By `kind`: the form's value as the config holds it. A value the server would refuse is reported and stood in
+  // for, like `whole` does; `undefined` leaves the key out of the config.
+  const fromField = {
+    glyph: (path, raw, what) => {
+      const characters = [...raw];
+      if (characters.length !== 1) errors.push({ path, message: msg('oneCharacter', { what }) });
+      return characters[0] ?? ' ';
+    },
+    optional_glyph: (path, raw, what) => {
+      const characters = [...raw];
+      if (characters.length > 1) errors.push({ path, message: msg('oneCharacterOrEmpty', { what }) });
+      return characters[0];
+    },
+    text: (path, raw) => raw,
+    whole: (path, raw, what, option) => whole(path, raw, option.min, option.max, what),
+    threshold: (path, raw, what) => threshold(`${path}.value`, raw, what),
   };
+  const tables = sections().map(({ table, options }) => [
+    table,
+    Object.fromEntries(options
+      .map((option) => {
+        const { label } = optionText(table, option);
+        return [option.key, fromField[option.kind](`${table}.${option.key}`, model[table][option.key], label, option)];
+      })
+      .filter(([, value]) => value !== undefined)),
+  ]);
   const custom = model.custom.map((widget) => {
     const base = `custom.${widget.key}`;
     const entry = { id: widget.id.trim() };
@@ -670,15 +651,11 @@ function configFromModel(model) {
     return entry;
   });
   const config = {
-    refresh_interval: whole('refresh_interval', model.refresh_interval, 1, 4294967295, msg('whatRefresh')),
-    separator: model.separator,
     lines: model.lines.filter((line) => line.length > 0).map((line) => line.map((entry) => {
       const widget = model.custom.find((candidate) => refOf(candidate) === entry);
       return widget ? widget.id.trim() : entry;
     })),
-    context,
-    tokens: { sub_label: model.tokens.sub_label },
-    spend: { keep_days: whole('spend.keep_days', model.spend.keep_days, 0, 4294967295, msg('whatKeepDays')) },
+    ...Object.fromEntries(tables),
     custom,
   };
   return { config, errors };
@@ -804,7 +781,7 @@ function renderLayout() {
 }
 
 function renderSeparator() {
-  const glyph = state.model.separator.trim().slice(0, 3) || ' ';
+  const glyph = state.model.general.separator.trim().slice(0, 3) || ' ';
   const quoted = `"${glyph.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', ' ')}"`;
   rails.style.setProperty('--separator', quoted);
 }
@@ -1035,6 +1012,70 @@ function atPath(path) {
   return { holder: keys.reduce((object, key) => object[key], state.model), last };
 }
 
+/* `text` as nodes, with what is between backticks set as code. */
+function withCode(text) {
+  return text.split('`').map((part, index) => (index % 2 === 1 ? el('code', '', part) : part));
+}
+
+/* One setting's field: its label, the control its `kind` asks for, where its error goes, and its hint. */
+function optionField(table, option) {
+  const { label, hint } = optionText(table, option);
+  const path = `${table}.${option.key}`;
+  const numeric = option.kind === 'whole' || option.kind === 'threshold';
+  const input = el('input', numeric ? '' : 'mono short');
+  input.id = `setting-${table}-${option.key}`;
+  input.dataset.path = option.kind === 'threshold' ? `${path}.value` : path;
+  if (numeric) {
+    input.type = 'number';
+    input.min = String(option.min ?? 0);
+    if (option.kind === 'whole') input.max = String(option.max);
+    input.step = option.kind === 'whole' ? '1' : 'any';
+    input.inputMode = option.kind === 'whole' ? 'numeric' : 'decimal';
+  } else {
+    input.type = 'text';
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+  }
+  let control = input;
+  if (option.kind === 'threshold') {
+    const unit = el('select');
+    unit.dataset.path = `${path}.unit`;
+    unit.setAttribute('aria-label', msg('unitOf', { what: label }));
+    for (const [value, text] of [['percent', msg('unitPercent')], ['tokens', msg('unitTokens')]]) {
+      const choice = el('option', '', text);
+      choice.value = value;
+      unit.append(choice);
+    }
+    control = el('div', 'pair');
+    control.append(input, unit);
+  }
+  const labelNode = el('label', '', label);
+  labelNode.htmlFor = input.id;
+  const error = el('p', 'error');
+  error.dataset.errorFor = input.dataset.path;
+  const field = el('div', 'field');
+  field.append(labelNode, control, error);
+  if (hint) {
+    const hintNode = el('p', 'hint');
+    hintNode.append(...withCode(hint));
+    field.append(hintNode);
+  }
+  return field;
+}
+
+function renderSections() {
+  const widgetName = (id) => {
+    const entry = state.catalog.find((candidate) => candidate.id === id);
+    return (language === 'zh' && ZH_WIDGETS[id]?.[0]) || entry.label;
+  };
+  $('sections').replaceChildren(...sections().map(({ table, options }) => {
+    const group = el('fieldset', 'group');
+    const legend = el('legend', '', table === 'general' ? msg('generalLegend') : widgetName(table));
+    group.append(legend, ...options.map((option) => optionField(table, option)));
+    return group;
+  }));
+}
+
 function fillSettings() {
   for (const input of document.querySelectorAll('main [data-path]:not([data-custom])')) {
     const { holder, last } = atPath(input.dataset.path);
@@ -1047,7 +1088,7 @@ document.querySelector('main').addEventListener('input', (event) => {
   if (!input.dataset.path || input.dataset.custom) return;
   const { holder, last } = atPath(input.dataset.path);
   holder[last] = input.value;
-  if (input.dataset.path === 'separator') renderSeparator();
+  if (input.dataset.path === 'general.separator') renderSeparator();
   edited();
 });
 
@@ -1286,6 +1327,7 @@ function edited(keepFlash) {
 }
 
 function renderAll(keepFlash) {
+  renderSections();
   fillSettings();
   renderSeparator();
   renderCustom();
@@ -1393,6 +1435,7 @@ async function start() {
     return;
   }
   const { data } = reply;
+  state.general = data.general;
   state.catalog = data.catalog;
   state.defaults = data.defaults;
   state.model = modelFromConfig(data.config);

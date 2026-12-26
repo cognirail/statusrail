@@ -9,6 +9,7 @@ pub const SPEC: Spec = Spec {
     label: "Tasks",
     description: "Completed and total tasks from the session's task list. Hidden when there are none.",
     sample: "Tasks 3/5",
+    options: &[],
     render,
 };
 

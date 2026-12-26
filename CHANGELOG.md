@@ -3,6 +3,26 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** `refresh_interval` and `separator` moved from the top of the config file into a `[general]` table.
+  A file that still has them at the top is reported as invalid, and the status line renders with the defaults until
+  they are moved. Every table of the file now holds the settings of one thing: `[general]`, or a widget.
+- `refresh_interval = 0` is refused when the file is read, not reported as a problem afterwards.
+- On the configure page, each widget's settings are listed under the widget's name, built from what the widget
+  declares.
+
+### Added
+
+- The context bar's characters are settings: `bar_fill`, `bar_warn_fill`, `bar_empty`, `bar_tick` and `bar_partial`
+  under `[context]`, and on the configure page. The defaults draw the bar as before.
+- `bar_partial = "▏▎▍▌▋▊▉"` moves the bar in eighths of a cell. On a 1M model that auto-compacts at 400K the bar
+  filled a cell three times before compacting; now it moves every 12.5K tokens.
+- `bar_warn_fill = "▇"` brings back the lower yellow bar of 0.1.1, for terminals where yellow looks taller than green
+  and red.
+
 ## [0.1.2] - 2026-12-26
 
 ### Fixed

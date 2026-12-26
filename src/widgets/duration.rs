@@ -8,6 +8,7 @@ pub const SPEC: Spec = Spec {
     label: "Duration",
     description: "Wall-clock time since the session started.",
     sample: "⏱ 1h24m",
+    options: &[],
     render: |ctx| Some(render(ctx)),
 };
 

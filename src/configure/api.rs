@@ -7,10 +7,11 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::Config;
+use crate::config::{Config, GeneralConfig};
 use crate::env::Env;
 use crate::input::Input;
 use crate::render::{self, Mode};
+use crate::settings::Opt;
 use crate::state;
 use crate::widgets::{self, CatalogEntry};
 
@@ -221,6 +222,8 @@ struct ConfigBody {
 struct State<'a> {
     config: &'a Config,
     defaults: Config,
+    /// The settings of the `[general]` table; each widget's are in its catalog entry.
+    general: &'static [Opt],
     catalog: Vec<CatalogEntry>,
     config_path: String,
     problems: Vec<String>,
@@ -304,6 +307,7 @@ fn state(site: &Site) -> Response {
         &State {
             config: &loaded.config,
             defaults: Config::default(),
+            general: GeneralConfig::OPTIONS,
             catalog: widgets::catalog(),
             config_path: site.env.config_path.display().to_string(),
             problems: loaded.config.problems(),
@@ -515,7 +519,7 @@ mod tests {
     fn preview_renders_the_posted_config_in_color_without_touching_real_state() {
         let sandbox = Sandbox::new("configure-preview", &[("NO_COLOR", "1")]);
         let site = site(&sandbox);
-        let config = json!({"separator": " ~ ", "lines": [["model", "note"], ["nope"]],
+        let config = json!({"general": {"separator": " ~ "}, "lines": [["model", "note"], ["nope"]],
             "custom": [{"id": "note", "command": "touch should-not-run"}]});
         let response = respond(
             &site,
@@ -555,8 +559,8 @@ mod tests {
     fn save_writes_toml_the_status_line_can_read_back() {
         let sandbox = Sandbox::new("configure-save", &[]);
         let site = site(&sandbox);
-        let config = json!({"refresh_interval": 2, "lines": [["model", "note"], ["context"]],
-            "context": {"warn": "60%", "danger": 350_000},
+        let config = json!({"general": {"refresh_interval": 2}, "lines": [["model", "note"], ["context"]],
+            "context": {"warn": "60%", "danger": 350_000, "bar_warn_fill": "▇", "bar_partial": "▌"},
             "custom": [{"id": "note", "text": "hi", "ttl": 5, "timeout_ms": 250}]});
         let response = respond(&site, &api("POST", "/api/save", &json!({"config": config})));
         assert_eq!(response.status, 200, "{}", response.body);
@@ -574,10 +578,17 @@ mod tests {
     fn save_refuses_a_config_with_problems_and_leaves_the_file_alone() {
         let sandbox = Sandbox::new("configure-save-problems", &[]);
         let site = site(&sandbox);
-        let config = json!({"refresh_interval": 0, "lines": [["nope"]]});
+        let config = json!({"lines": [["nope"]]});
         let response = respond(&site, &api("POST", "/api/save", &json!({"config": config})));
         assert_eq!(response.status, 422);
-        assert_eq!(body(&response)["problems"].as_array().unwrap().len(), 2);
+        assert_eq!(body(&response)["problems"].as_array().unwrap().len(), 1);
+        assert!(!sandbox.env.config_path.exists());
+        let unreadable = json!({"general": {"refresh_interval": 0}});
+        let response = respond(
+            &site,
+            &api("POST", "/api/save", &json!({"config": unreadable})),
+        );
+        assert_eq!(response.status, 400);
         assert!(!sandbox.env.config_path.exists());
     }
 
@@ -589,7 +600,11 @@ mod tests {
         let dotfiles = sandbox.dir.join("dotfiles");
         fs::create_dir_all(&dotfiles).unwrap();
         fs::create_dir_all(sandbox.env.config_path.parent().unwrap()).unwrap();
-        fs::write(dotfiles.join("statusrail.toml"), "refresh_interval = 9").unwrap();
+        fs::write(
+            dotfiles.join("statusrail.toml"),
+            "[general]\nrefresh_interval = 9",
+        )
+        .unwrap();
         std::os::unix::fs::symlink(dotfiles.join("statusrail.toml"), &sandbox.env.config_path)
             .unwrap();
         let response = respond(
@@ -597,7 +612,7 @@ mod tests {
             &api(
                 "POST",
                 "/api/save",
-                &json!({"config": {"refresh_interval": 3}}),
+                &json!({"config": {"general": {"refresh_interval": 3}}}),
             ),
         );
         assert_eq!(response.status, 200, "{}", response.body);
@@ -609,7 +624,9 @@ mod tests {
         assert_eq!(
             Config::read(&dotfiles.join("statusrail.toml"))
                 .unwrap()
-                .refresh_interval,
+                .general
+                .refresh_interval
+                .get(),
             3
         );
     }
@@ -671,7 +688,7 @@ mod tests {
             .into_iter()
             .flat_map(|marker| named_after(marker, '"'))
             .collect();
-        assert!(markup.len() > 30, "the markup keys were not found");
+        assert!(markup.len() > 10, "the markup keys were not found");
         for key in &markup {
             assert!(has(chinese, key), "no Chinese for the markup text {key:?}");
         }
@@ -685,13 +702,36 @@ mod tests {
             );
         }
         let widgets = table("const ZH_WIDGETS = {");
+        let options = table("const ZH_OPTIONS = {");
+        let mut declared: Vec<String> = GeneralConfig::OPTIONS
+            .iter()
+            .map(|option| format!("general.{}", option.key))
+            .collect();
         for entry in crate::widgets::catalog() {
             assert!(
                 widgets.contains(&format!("\n  {}: [", entry.id)),
                 "no Chinese name for the widget {:?}",
                 entry.id
             );
+            declared.extend(
+                entry
+                    .options
+                    .iter()
+                    .map(|option| format!("{}.{}", entry.id, option.key)),
+            );
         }
+        assert!(declared.len() > 10, "the declared settings were not found");
+        for setting in &declared {
+            assert!(
+                options.contains(&format!("\n  '{setting}': [")),
+                "no Chinese for the setting {setting:?}"
+            );
+        }
+        assert_eq!(
+            options.matches("\n  '").count(),
+            declared.len(),
+            "ZH_OPTIONS has an entry for a setting that is not declared"
+        );
     }
 
     #[test]

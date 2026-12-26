@@ -11,6 +11,7 @@ pub const SPEC: Spec = Spec {
     label: "Project",
     description: "Folder name and git branch, with * when tracked files differ from the last commit. Outside a git repository only the folder is shown.",
     sample: "📁 statusrail (main*)",
+    options: &[],
     render: |ctx| Some(render(ctx)),
 };
 

@@ -136,7 +136,11 @@ pub fn run(env: &Env, args: &[String]) -> ExitCode {
         }
     };
     let command = shell_command(&executable);
-    let refresh_interval = Config::load(&env.config_path).config.refresh_interval;
+    let refresh_interval = Config::load(&env.config_path)
+        .config
+        .general
+        .refresh_interval
+        .get();
     if options.print {
         let snippet = json!({ "statusLine": status_line(None, &command, refresh_interval) });
         cli::out(&serde_json::to_string_pretty(&snippet).unwrap_or_default());

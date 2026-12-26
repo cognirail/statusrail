@@ -20,6 +20,7 @@ pub const INTEGRATION: Integration = Integration {
         label: "ponytail",
         description: "Definitions ponytail reused instead of writing new code, in this session and today. Shown when its log exists.",
         sample: "ᓏ 5 · 9",
+        options: &[],
         render: |ctx| Some(render(ctx)),
     },
     detect,

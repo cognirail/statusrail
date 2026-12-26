@@ -8,6 +8,7 @@ pub const SPEC: Spec = Spec {
     label: "Model",
     description: "Model name and reasoning effort. Opus, Sonnet and Haiku are shortened to family and version.",
     sample: "◆ Opus 4.6(H)",
+    options: &[],
     render: |ctx| Some(render(ctx)),
 };
 

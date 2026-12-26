@@ -12,6 +12,7 @@ pub mod format;
 pub mod input;
 pub mod integrations;
 pub mod render;
+pub mod settings;
 pub mod setup;
 pub mod state;
 pub mod style;

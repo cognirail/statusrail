@@ -107,7 +107,7 @@ fn check_passes_on_a_valid_config_and_names_unknown_widgets() {
 #[test]
 fn layout_decides_order_and_line_breaks() {
     let home = Home::new("layout").unwrap();
-    let config = "separator = \" | \"\nlines = [[\"b\", \"a\"], [\"c\"]]\n\
+    let config = "lines = [[\"b\", \"a\"], [\"c\"]]\n[general]\nseparator = \" | \"\n\
         [[custom]]\nid = \"a\"\ntext = \"A\"\n[[custom]]\nid = \"b\"\ntext = \"B\"\n[[custom]]\nid = \"c\"\ntext = \"C\"\n";
     write(&home.config(), config).unwrap();
     let output = home.run(&[], "{}").unwrap();
@@ -117,7 +117,7 @@ fn layout_decides_order_and_line_breaks() {
 #[test]
 fn setup_print_carries_the_configured_refresh_interval() {
     let home = Home::new("setup").unwrap();
-    write(&home.config(), "refresh_interval = 2\n").unwrap();
+    write(&home.config(), "[general]\nrefresh_interval = 2\n").unwrap();
     let output = home.run(&["setup", "--print"], "").unwrap();
     assert!(output.status.success());
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();

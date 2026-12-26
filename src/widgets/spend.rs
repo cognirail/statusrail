@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Number;
 
 use super::{Ctx, Spec};
+use crate::settings::settings;
 use crate::{format, state, style};
 
 pub const SPEC: Spec = Spec {
@@ -19,8 +20,16 @@ pub const SPEC: Spec = Spec {
     label: "Spend",
     description: "Session cost (subagents included), cost of the current turn, and today's total across sessions.",
     sample: "Σ$10.00 Δ$0.21 · 💰 $37.40",
+    options: SpendConfig::OPTIONS,
     render: |ctx| Some(render(ctx)),
 };
+
+settings! {
+    /// The `[spend]` table of the config file.
+    pub struct SpendConfig {
+        keep_days: u32 = 7, "Days to keep session baselines", "Per-session cost baselines older than this are dropped.";
+    }
+}
 
 const SECONDS_PER_DAY: i64 = 86_400;
 /// Smallest turn cost that does not print as `$0.00`.

@@ -1,26 +1,30 @@
-//! The user's configuration: which widgets go on which line, thresholds, refresh interval, custom widgets.
+//! The user's configuration: which widgets go on which line, each widget's settings, refresh interval, custom
+//! widgets.
 //!
 //! Stored as TOML at [`crate::env::Env::config_path`]. The configurator page reads and writes the same struct as JSON,
-//! so field names here are the contract for both.
+//! so field names here are the contract for both. A widget's settings are a table named after the widget's id, and
+//! its struct lives in the widget's file.
 
 use std::fmt;
+use std::num::NonZeroU32;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 use crate::integrations;
+use crate::settings::{Kind, Setting, settings};
 use crate::widgets;
+use crate::widgets::context::ContextConfig;
+use crate::widgets::spend::SpendConfig;
+use crate::widgets::tokens::TokensConfig;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
-    /// Seconds between timer-driven re-renders. `statusrail setup` writes it to Claude Code's
-    /// `statusLine.refreshInterval`; it is what keeps cost and tokens moving while only subagents are working.
-    pub refresh_interval: u32,
-    pub separator: String,
     /// One inner list per output line; each entry is a widget id, an integration id, a custom widget id, or the
     /// [`integrations::SLOT`] placeholder.
     pub lines: Vec<Vec<String>>,
+    pub general: GeneralConfig,
     pub context: ContextConfig,
     pub tokens: TokensConfig,
     pub spend: SpendConfig,
@@ -31,12 +35,11 @@ impl Default for Config {
     fn default() -> Self {
         let line = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect();
         Self {
-            refresh_interval: 5,
-            separator: " │ ".to_owned(),
             lines: vec![
                 line(&["project", "context", "duration", "tasks"]),
                 line(&["model", "tokens", "limits", "spend", integrations::SLOT]),
             ],
+            general: GeneralConfig::default(),
             context: ContextConfig::default(),
             tokens: TokensConfig::default(),
             spend: SpendConfig::default(),
@@ -45,51 +48,11 @@ impl Default for Config {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct ContextConfig {
-    /// Yellow from here on, with a compact hint.
-    pub warn: Threshold,
-    /// Red from here on, with the `/compact` command.
-    pub danger: Threshold,
-    pub bar_width: u8,
-}
-
-impl Default for ContextConfig {
-    fn default() -> Self {
-        Self {
-            warn: Threshold::Percent(75.0),
-            danger: Threshold::Percent(90.0),
-            bar_width: 10,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct TokensConfig {
-    /// Label in front of the subagent total, e.g. `tok 24.9M +sub 7.6M`.
-    pub sub_label: String,
-}
-
-impl Default for TokensConfig {
-    fn default() -> Self {
-        Self {
-            sub_label: "sub".to_owned(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct SpendConfig {
-    /// Per-session cost baselines older than this many days are dropped.
-    pub keep_days: u32,
-}
-
-impl Default for SpendConfig {
-    fn default() -> Self {
-        Self { keep_days: 7 }
+settings! {
+    /// The `[general]` table of the config file: what is not a widget's.
+    pub struct GeneralConfig {
+        refresh_interval: NonZeroU32 = NonZeroU32::new(5).unwrap_or(NonZeroU32::MIN), "Refresh interval (seconds)", "Re-renders on a timer, so cost and tokens keep moving while only subagents are working. Claude Code picks up a new value after you run `statusrail setup`.";
+        separator: String = " │ ".to_owned(), "Separator", "Printed between widgets. Spaces count.";
     }
 }
 
@@ -129,6 +92,10 @@ fn default_timeout_ms() -> u64 {
 pub enum Threshold {
     Percent(f64),
     Tokens(u64),
+}
+
+impl Setting for Threshold {
+    const KIND: Kind = Kind::Threshold;
 }
 
 #[derive(Serialize, Deserialize)]
@@ -241,9 +208,6 @@ impl Config {
     /// Shown by `statusrail check` and by the configurator before saving.
     pub fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
-        if self.refresh_interval == 0 {
-            problems.push("refresh_interval must be at least 1 second".to_owned());
-        }
         for (index, custom) in self.custom.iter().enumerate() {
             if widgets::is_reserved(&custom.id) {
                 problems.push(format!("custom widget id {:?} is a built-in id", custom.id));
@@ -309,15 +273,46 @@ mod tests {
         assert!(toml::from_str::<Config>("[context]\nwarn = \"150%\"").is_err());
         assert!(toml::from_str::<Config>("[context]\nwarn = \"soon\"").is_err());
         assert!(toml::from_str::<Config>("refresh = 3").is_err());
+        assert!(toml::from_str::<Config>("[general]\nrefresh = 3").is_err());
+    }
+
+    #[test]
+    fn refresh_interval_starts_at_one_second() {
+        assert!(toml::from_str::<Config>("[general]\nrefresh_interval = 0").is_err());
+        let config: Config = toml::from_str("[general]\nrefresh_interval = 1").unwrap();
+        assert_eq!(config.general.refresh_interval.get(), 1);
+        assert_eq!(Config::default().general.refresh_interval.get(), 5);
+    }
+
+    #[test]
+    fn bar_style_is_one_character_per_cell_kind() {
+        let config: Config = toml::from_str(
+            "[context]\nbar_fill = \"■\"\nbar_warn_fill = \"▇\"\nbar_empty = \"□\"\nbar_tick = \"|\"\nbar_partial = \"▏▎▍▌▋▊▉\"",
+        )
+        .unwrap();
+        assert_eq!(config.context.bar_fill, '■');
+        assert_eq!(config.context.bar_warn_fill, Some('▇'));
+        assert_eq!(config.context.bar_empty, '□');
+        assert_eq!(config.context.bar_tick, '|');
+        assert_eq!(config.context.bar_partial, "▏▎▍▌▋▊▉");
+        let back: Config = toml::from_str(&config.to_toml().unwrap()).unwrap();
+        assert_eq!(back, config);
+        for bad in ["bar_fill = \"██\"", "bar_empty = \"\"", "bar_tick = 1"] {
+            assert!(
+                toml::from_str::<Config>(&format!("[context]\n{bad}")).is_err(),
+                "{bad}"
+            );
+        }
     }
 
     #[test]
     fn json_and_toml_share_one_shape() {
-        let json = r#"{"refresh_interval":2,"lines":[["model"],["cost-note"]],
-            "context":{"warn":"70%","danger":350000},
+        let json = r#"{"general":{"refresh_interval":2},"lines":[["model"],["cost-note"]],
+            "context":{"warn":"70%","danger":350000,"bar_warn_fill":null},
             "custom":[{"id":"cost-note","text":"hi"}]}"#;
         let config: Config = serde_json::from_str(json).unwrap();
-        assert_eq!(config.refresh_interval, 2);
+        assert_eq!(config.general.refresh_interval.get(), 2);
+        assert_eq!(config.context.bar_warn_fill, None);
         assert_eq!(config.context.danger, Threshold::Tokens(350_000));
         assert_eq!(config.custom.first().map(|custom| custom.ttl), Some(60));
         assert_eq!(config.problems(), [] as [std::string::String; 0]);
@@ -327,10 +322,7 @@ mod tests {
 
     #[test]
     fn problems_name_what_is_wrong() {
-        let mut config = Config {
-            refresh_interval: 0,
-            ..Config::default()
-        };
+        let mut config = Config::default();
         config.lines.push(vec!["nope".to_owned()]);
         config.custom.push(CustomWidget {
             id: "model".to_owned(),
@@ -341,7 +333,6 @@ mod tests {
             when_path: None,
         });
         let problems = config.problems().join("\n");
-        assert!(problems.contains("refresh_interval"));
         assert!(problems.contains("\"nope\""));
         assert!(problems.contains("built-in id"));
         assert!(problems.contains("needs `text` or `command`"));

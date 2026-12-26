@@ -3,6 +3,10 @@
 //! A widget is a [`Spec`]: an id for the layout, text for the configurator, and a function from [`Ctx`] to an
 //! optional piece of colored text. `None` means "nothing to show" and the widget takes no space. Adding a widget is
 //! one file plus one line in [`BUILTIN`].
+//!
+//! A widget with settings declares them in its own file with [`crate::settings::settings!`], one line per setting,
+//! and names the table's field in [`crate::config::Config`] after its id. The configure page builds the widget's
+//! form from [`Spec::options`].
 
 pub mod context;
 pub mod custom;
@@ -23,6 +27,7 @@ use crate::config::Config;
 use crate::env::Env;
 use crate::input::Input;
 use crate::integrations;
+use crate::settings::Opt;
 use crate::transcript::{self, Scan};
 
 pub type Render = fn(&Ctx<'_>) -> Option<String>;
@@ -36,6 +41,8 @@ pub struct Spec {
     pub description: &'static str,
     /// Plain-text example of the output, used when there is nothing live to preview.
     pub sample: &'static str,
+    /// The widget's settings: the `OPTIONS` of its config table, which is named after `id`. Empty for none.
+    pub options: &'static [Opt],
     pub render: Render,
 }
 
@@ -101,6 +108,7 @@ pub struct CatalogEntry {
     pub sample: &'static str,
     /// `builtin`, `integration` or `slot`.
     pub kind: &'static str,
+    pub options: &'static [Opt],
 }
 
 pub fn catalog() -> Vec<CatalogEntry> {
@@ -110,6 +118,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
         description: spec.description,
         sample: spec.sample,
         kind,
+        options: spec.options,
     };
     let builtin = BUILTIN.iter().map(|spec| entry(spec, "builtin"));
     let slot = std::iter::once(CatalogEntry {
@@ -118,6 +127,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
         description: "Every integration that is detected on this machine and not placed elsewhere in the layout.",
         sample: "ᓏ 5 · 9",
         kind: "slot",
+        options: &[],
     });
     let detected = integrations::ALL
         .iter()
@@ -127,7 +137,33 @@ pub fn catalog() -> Vec<CatalogEntry> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::Value;
+
     use super::*;
+
+    #[test]
+    fn a_widgets_options_are_the_keys_of_the_config_table_named_after_it() {
+        let catalog = catalog();
+        let defaults = serde_json::to_value(Config::default()).unwrap();
+        for (name, value) in defaults.as_object().unwrap() {
+            assert!(
+                !value.is_object()
+                    || name == "general"
+                    || catalog.iter().any(|entry| entry.id == name),
+                "the config table {name:?} is not a widget's"
+            );
+        }
+        for entry in &catalog {
+            let written: Vec<&str> = defaults
+                .get(entry.id)
+                .and_then(Value::as_object)
+                .into_iter()
+                .flat_map(|table| table.keys().map(String::as_str))
+                .collect();
+            let declared: Vec<&str> = entry.options.iter().map(|option| option.key).collect();
+            assert_eq!(written, declared, "{}", entry.id);
+        }
+    }
 
     #[test]
     fn catalog_ids_are_unique_and_documented() {
