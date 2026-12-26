@@ -129,16 +129,14 @@ fn level(config: &ContextConfig, compact_percent: f64, used: u64) -> Level {
 
 fn bar(percent: f64, width: u8, level: Level, tick: Option<u8>) -> String {
     let covered = percent * f64::from(width) / 100.0;
-    // Yellow blooms on dark backgrounds; a block one eighth lower keeps the warn bar the same visual height as the
-    // green and red ones.
-    let fill = if level == Level::Warn { "▇" } else { "█" };
     let mut bar = String::new();
     let mut color = "";
     for cell in 1..=width {
         let (cell_color, glyph) = if tick == Some(cell) {
             (style::BAR_TICK, "┃")
         } else if covered >= f64::from(cell) {
-            (level.color(), fill)
+            // Every level fills with the same glyph: a shorter one stands lower than the empty cells next to it.
+            (level.color(), "█")
         } else {
             (style::BAR_EMPTY, "░")
         };
@@ -200,12 +198,12 @@ mod tests {
         let cases = [
             // Auto-compact at 400K.
             (74.0, 296_000, "██░┃░░░░░░ 30%(296K/1M)"),
-            (75.0, 300_000, "▇▇▇┃░░░░░░ 30%(300K/1M) ⚠ compact"),
-            (89.0, 356_000, "▇▇▇┃░░░░░░ 36%(356K/1M) ⚠ compact"),
+            (75.0, 300_000, "███┃░░░░░░ 30%(300K/1M) ⚠ compact"),
+            (89.0, 356_000, "███┃░░░░░░ 36%(356K/1M) ⚠ compact"),
             (90.0, 360_000, "███┃░░░░░░ 36%(360K/1M) ⛔ /compact"),
             // Auto-compact off: the same tokens are a share of the full window.
             (36.0, 360_000, "███░░░░░░░ 36%(360K/1M)"),
-            (75.0, 750_000, "▇▇▇▇▇▇▇░░░ 75%(750K/1M) ⚠ compact"),
+            (75.0, 750_000, "███████░░░ 75%(750K/1M) ⚠ compact"),
         ];
         for (percent, used, expected) in cases {
             assert_eq!(plain(&at(percent, used), &config), expected);
@@ -219,7 +217,7 @@ mod tests {
         assert_eq!(
             warn,
             format!(
-                "{}▇▇▇{}┃{}░░░░░░{} {} {}",
+                "{}███{}┃{}░░░░░░{} {} {}",
                 style::WARN,
                 style::BAR_TICK,
                 style::BAR_EMPTY,

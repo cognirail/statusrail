@@ -3,6 +3,13 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The yellow context bar is as tall as the green and red ones. It was drawn with a block one eighth lower, so it stood
+  below the empty cells and the tick beside it.
+
 ## [0.1.1] - 2026-12-25
 
 ### Added
