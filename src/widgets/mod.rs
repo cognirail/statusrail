@@ -1,8 +1,9 @@
 //! Built-in widgets and the context they render from.
 //!
 //! A widget is a [`Spec`]: an id for the layout, text for the configurator, and a function from [`Ctx`] to an
-//! optional piece of colored text. `None` means "nothing to show" and the widget takes no space. Adding a widget is
-//! one file plus one line in [`BUILTIN`].
+//! optional piece of colored text. `None` means "nothing to show" and the widget takes no space. A widget whose data
+//! arrives after the session starts shows its [`placeholder`] until then. Adding a widget is one file plus one line in
+//! [`BUILTIN`].
 //!
 //! A widget with settings declares them in its own file with [`crate::settings::settings!`], one line per setting,
 //! and names the table's field in [`crate::config::Config`] after its id. The configure page builds the widget's
@@ -28,6 +29,7 @@ use crate::env::Env;
 use crate::input::Input;
 use crate::integrations;
 use crate::settings::Opt;
+use crate::style;
 use crate::transcript::{self, Scan};
 
 pub type Render = fn(&Ctx<'_>) -> Option<String>;
@@ -88,6 +90,11 @@ impl<'a> Ctx<'a> {
             transcript::scan(Path::new(transcript), &self.env.state_file("scan", session))
         })
     }
+}
+
+/// What a widget shows before it has data: its `placeholder` setting, or nothing when that is empty.
+fn placeholder(text: &str) -> Option<String> {
+    (!text.is_empty()).then(|| style::paint(style::SECONDARY, text))
 }
 
 /// True for ids a custom widget may not take: built-ins, integrations and the integrations slot.

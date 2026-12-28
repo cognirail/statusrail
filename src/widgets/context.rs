@@ -70,14 +70,20 @@ fn render(ctx: &Ctx<'_>) -> String {
 }
 
 fn text(window: &ContextWindow, config: &ContextConfig) -> String {
-    let Some(compact_percent) = window.used_percentage else {
-        let empty = bar(0.0, config, Level::Safe, None);
-        return format!("{empty} {}", style::paint(style::DIM, "0%(-/-)"));
+    let size = window.context_window_size.filter(|size| *size > 0);
+    // A new session reports the window size before the first reply, and the percentage only after it.
+    let compact_percent = match (window.used_percentage, size) {
+        (Some(percent), _) => percent,
+        (None, Some(_)) => 0.0,
+        (None, None) => {
+            let empty = bar(0.0, config, Level::Safe, None);
+            return format!("{empty} {}", style::paint(style::DIM, "0%(-/-)"));
+        }
     };
     let used = used_tokens(window);
     let level = level(config, compact_percent, used);
     let used_text = format::tokens(used);
-    let (percent, figures) = match window.context_window_size.filter(|size| *size > 0) {
+    let (percent, figures) = match size {
         Some(size) => (
             format::to_f64(used) * 100.0 / format::to_f64(size),
             // Window sizes are round: `1M`, not `1.0M`.
@@ -300,6 +306,17 @@ mod tests {
         let rendered = text(&window(r#"{"total_input_tokens":5000}"#), &config);
         assert_eq!(style::strip(&rendered), "░░░░░░░░░░ 0%(-/-)");
         assert!(rendered.ends_with(&style::paint(style::DIM, "0%(-/-)")));
+    }
+
+    #[test]
+    fn a_new_session_shows_the_window_size_it_already_knows() {
+        let new = window(
+            r#"{"total_input_tokens":0,"context_window_size":1000000,"current_usage":null,"used_percentage":null}"#,
+        );
+        assert_eq!(
+            plain(&new, &ContextConfig::default()),
+            "░░░░░░░░░░ 0%(0/1M)"
+        );
     }
 
     #[test]

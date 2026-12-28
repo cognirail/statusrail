@@ -15,7 +15,9 @@ use crate::integrations;
 use crate::settings::{Kind, Setting, settings};
 use crate::widgets;
 use crate::widgets::context::ContextConfig;
+use crate::widgets::limits::LimitsConfig;
 use crate::widgets::spend::SpendConfig;
+use crate::widgets::tasks::TasksConfig;
 use crate::widgets::tokens::TokensConfig;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -26,7 +28,9 @@ pub struct Config {
     pub lines: Vec<Vec<String>>,
     pub general: GeneralConfig,
     pub context: ContextConfig,
+    pub tasks: TasksConfig,
     pub tokens: TokensConfig,
+    pub limits: LimitsConfig,
     pub spend: SpendConfig,
     pub custom: Vec<CustomWidget>,
 }
@@ -41,7 +45,9 @@ impl Default for Config {
             ],
             general: GeneralConfig::default(),
             context: ContextConfig::default(),
+            tasks: TasksConfig::default(),
             tokens: TokensConfig::default(),
+            limits: LimitsConfig::default(),
             spend: SpendConfig::default(),
             custom: Vec::new(),
         }

@@ -1,6 +1,6 @@
 //! `tokens` widget: tokens of the main agent and of its subagents, summed from the transcripts.
 
-use super::{Ctx, Spec};
+use super::{Ctx, Spec, placeholder};
 use crate::format;
 use crate::settings::settings;
 use crate::style::{self, INFO, SECONDARY};
@@ -20,11 +20,13 @@ settings! {
     /// The `[tokens]` table of the config file.
     pub struct TokensConfig {
         sub_label: String = "sub".to_owned(), "Subagent label", "Goes in front of the subagent total, as in `tok 24.9M +sub 7.6M`.";
+        placeholder: String = "tok 0".to_owned(), "Placeholder", "Shown before there is data. Empty: hidden until then.";
     }
 }
 
 fn render(ctx: &Ctx<'_>) -> Option<String> {
-    text(ctx.scan(), &ctx.config.tokens.sub_label)
+    let config = &ctx.config.tokens;
+    text(ctx.scan(), &config.sub_label).or_else(|| placeholder(&config.placeholder))
 }
 
 fn text(scan: &Scan, sub_label: &str) -> Option<String> {

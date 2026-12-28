@@ -6,22 +6,31 @@ use std::fmt::Display;
 
 use chrono::{DateTime, TimeZone};
 
-use super::{Ctx, Spec};
+use super::{Ctx, Spec, placeholder};
 use crate::format;
 use crate::input::{RateLimit, RateLimits};
+use crate::settings::settings;
 use crate::style;
 
 pub const SPEC: Spec = Spec {
     id: "limits",
     label: "Limits",
-    description: "Usage of the 5-hour and 7-day rate limits and when each resets. Hidden when Claude Code does not report them.",
+    description: "Usage of the 5-hour and 7-day rate limits and when each resets.",
     sample: "5h 54% →14:30 · 7d 15% →12-26 09:00",
-    options: &[],
+    options: LimitsConfig::OPTIONS,
     render,
 };
 
+settings! {
+    /// The `[limits]` table of the config file.
+    pub struct LimitsConfig {
+        placeholder: String = "5h - · 7d -".to_owned(), "Placeholder", "Shown while Claude Code reports no limits: before the first reply, and always with an API key. Empty: hidden until then.";
+    }
+}
+
 fn render(ctx: &Ctx<'_>) -> Option<String> {
     text(&ctx.input.rate_limits, &ctx.env.now)
+        .or_else(|| placeholder(&ctx.config.limits.placeholder))
 }
 
 fn text<Tz>(limits: &RateLimits, now: &DateTime<Tz>) -> Option<String>
@@ -194,7 +203,5 @@ mod tests {
             style::strip(&rendered),
             "5h 54% →14:30 · 7d 15% →12-26 09:00"
         );
-        let empty = crate::testing::input("{}");
-        assert_eq!(render(&Ctx::new(&empty, &config, &sandbox.env)), None);
     }
 }

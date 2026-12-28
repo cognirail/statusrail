@@ -16,6 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `placeholder` under `[tasks]`, `[tokens]` and `[limits]`, and on the configure page: what the widget shows before
+  there is data. A new session now starts with `Tasks 0/0`, `tok 0` and `5h - · 7d -` instead of leaving them out until
+  the first reply. `placeholder = ""` hides the widget as before.
 - The context bar's characters are settings: `bar_fill`, `bar_warn_fill`, `bar_empty`, `bar_tick` and `bar_partial`
   under `[context]`, and on the configure page. The defaults draw the bar as before.
 - `bar_partial = "▏▎▍▌▋▊▉"` moves the bar in eighths of a cell. On a 1M model that auto-compacts at 400K the bar
@@ -26,6 +29,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   one piece.
 - `bar_warn_fill = "▇"` brings back the lower yellow bar of 0.1.1, for terminals where yellow looks taller than green
   and red.
+
+### Fixed
+
+- A new session shows the model's window, `0%(0/1M)`. It showed `0%(-/-)` until the first reply, although Claude Code
+  reports the size from the start.
 
 ## [0.1.2] - 2026-12-26
 

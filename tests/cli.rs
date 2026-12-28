@@ -201,3 +201,23 @@ fn widgets_lists_the_catalog_and_unknown_commands_fail() {
     assert_eq!(home.run(&["nope"], "").unwrap().status.code(), Some(2));
     assert!(text(&home.run(&["--version"], "").unwrap().stdout).starts_with("statusrail "));
 }
+
+#[test]
+fn a_new_session_shows_placeholders_until_there_is_data() {
+    let home = Home::new("placeholders").unwrap();
+    let lines = "lines = [[\"tasks\", \"tokens\", \"limits\"], [\"duration\"]]\n";
+    let new_session =
+        r#"{"session_id":"s1","transcript_path":"/nonexistent/s1.jsonl","rate_limits":null}"#;
+    write(&home.config(), lines).unwrap();
+    let shown = home.run(&[], new_session).unwrap();
+    let shown = text(&shown.stdout);
+    for expected in ["Tasks 0/0", "tok 0", "5h - · 7d -"] {
+        assert!(shown.contains(expected), "{expected:?} missing: {shown}");
+    }
+    let hidden = "[tasks]\nplaceholder = \"\"\n[tokens]\nplaceholder = \"none yet\"\n[limits]\nplaceholder = \"\"\n";
+    write(&home.config(), &format!("{lines}{hidden}")).unwrap();
+    let shown = home.run(&[], new_session).unwrap();
+    let shown = text(&shown.stdout);
+    assert!(shown.contains("none yet"), "{shown}");
+    assert!(!shown.contains("Tasks") && !shown.contains("5h"), "{shown}");
+}

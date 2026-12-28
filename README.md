@@ -91,8 +91,15 @@ bar_tick = "┃"                # where the auto-compact window ends
 # bar_track = "#222a3a"       # color behind the bar; none when not set. With bar_partial, set it and use
                               # bar_empty = " ": the rest of a partly filled cell then looks like an empty cell
 
+[tasks]
+placeholder = "Tasks 0/0"     # shown while there is no data; "" hides the widget until there is
+
 [tokens]
 sub_label = "sub"
+placeholder = "tok 0"
+
+[limits]
+placeholder = "5h - · 7d -"
 
 [spend]
 keep_days = 7
@@ -114,7 +121,8 @@ keep_days = 7
 | `spend` | `Σ` session cost, `Δ` cost of the current turn, `💰` today across all sessions |
 | `integrations` | every detected integration that is not placed by its own id |
 
-A widget with nothing to show takes no space.
+A new session has no tasks, tokens or limits yet: those widgets show their `placeholder` until they do. Any other widget
+with nothing to show takes no space.
 
 ### Integrations
 

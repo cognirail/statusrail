@@ -431,10 +431,10 @@ const ZH_WIDGETS = {
   project: ['项目', '目录名和 git 分支；已跟踪的文件与上次提交不同时带 *。不在 git 仓库里时只显示目录名。'],
   context: ['上下文', '已用上下文占模型上限的比例；接近自动压缩时提示压缩。'],
   duration: ['时长', '会话开始以来经过的时间。'],
-  tasks: ['任务', '会话任务列表里的已完成数和总数。没有任务时隐藏。'],
+  tasks: ['任务', '会话任务列表里的已完成数和总数。'],
   model: ['模型', '模型名称和推理强度。Opus、Sonnet、Haiku 缩写为系列名加版本号。'],
   tokens: ['Token', '主 agent 和 subagent 用掉的 token，每条消息只算一次。transcript 很大、还没读完时末尾带 …。'],
-  limits: ['额度', '5 小时和 7 天限额的用量及各自的重置时间。Claude Code 没有提供这些数据时隐藏。'],
+  limits: ['额度', '5 小时和 7 天限额的用量及各自的重置时间。'],
   spend: ['花费', '会话成本（含 subagent）、本轮成本，以及今天所有会话的合计。'],
   integrations: ['已检测到的工具', '本机检测到、且没有在布局里单独摆放的所有集成。'],
   ponytail: ['ponytail', 'ponytail 复用已有定义、没有新写代码的次数：本会话和今天。它的日志存在时显示。'],
@@ -455,6 +455,9 @@ const ZH_OPTIONS = {
   'context.bar_tick': ['auto-compact 标记', 'auto-compact 窗口结束的位置。'],
   'context.bar_track': ['轨道底色', '进度条背后的颜色，例如 `#222a3a`。用了部分填充的格时，设上它并把未用格改成空格：部分填充的格剩下的那一段就和未用格是同一种颜色。留空则进度条背后不上色。'],
   'tokens.sub_label': ['subagent 标签', '显示在 subagent 合计之前，例如 `tok 24.9M +sub 7.6M`。'],
+  'tokens.placeholder': ['占位内容', '还没有数据时显示。留空则在有数据之前隐藏。'],
+  'tasks.placeholder': ['占位内容', '没有任务时显示。留空则在有任务之前隐藏。'],
+  'limits.placeholder': ['占位内容', 'Claude Code 没有提供额度数据时显示：第一次回复之前，以及用 API key 时一直如此。留空则在有数据之前隐藏。'],
   'spend.keep_days': ['会话基线保留天数', '超过这个天数的会话成本基线会被清除。'],
 };
 

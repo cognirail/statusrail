@@ -1,20 +1,28 @@
 //! `tasks` widget: how much of the session's task list is done.
 
-use super::{Ctx, Spec};
+use super::{Ctx, Spec, placeholder};
+use crate::settings::settings;
 use crate::style::{self, DANGER, SAFE, WARN};
 use crate::transcript::Tasks;
 
 pub const SPEC: Spec = Spec {
     id: "tasks",
     label: "Tasks",
-    description: "Completed and total tasks from the session's task list. Hidden when there are none.",
+    description: "Completed and total tasks from the session's task list.",
     sample: "Tasks 3/5",
-    options: &[],
+    options: TasksConfig::OPTIONS,
     render,
 };
 
+settings! {
+    /// The `[tasks]` table of the config file.
+    pub struct TasksConfig {
+        placeholder: String = "Tasks 0/0".to_owned(), "Placeholder", "Shown while there are no tasks. Empty: hidden until then.";
+    }
+}
+
 fn render(ctx: &Ctx<'_>) -> Option<String> {
-    text(ctx.scan().tasks)
+    text(ctx.scan().tasks).or_else(|| placeholder(&ctx.config.tasks.placeholder))
 }
 
 fn text(tasks: Tasks) -> Option<String> {
