@@ -16,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `burn`, a widget with the tokens per minute of the main agent and of subagents over the last 5 minutes:
+  `🔥 420K +sub 96K/min`. It is not in the default layout.
+- `sub_label = ""` under `[tokens]` separates the two totals with a dot, `tok 24.9M · 7.6M`, and shows the subagent
+  total even when it is 0.
 - `placeholder` under `[tasks]`, `[tokens]` and `[limits]`, and on the configure page: what the widget shows before
   there is data. A new session now starts with `Tasks 0/0`, `tok 0` and `5h - · 7d -` instead of leaving them out until
   the first reply. `placeholder = ""` hides the widget as before.

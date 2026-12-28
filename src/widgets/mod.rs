@@ -9,6 +9,7 @@
 //! and names the table's field in [`crate::config::Config`] after its id. The configure page builds the widget's
 //! form from [`Spec::options`].
 
+pub mod burn;
 pub mod context;
 pub mod custom;
 pub mod duration;
@@ -52,6 +53,7 @@ pub const BUILTIN: &[Spec] = &[
     project::SPEC,
     context::SPEC,
     duration::SPEC,
+    burn::SPEC,
     tasks::SPEC,
     model::SPEC,
     tokens::SPEC,
@@ -87,7 +89,11 @@ impl<'a> Ctx<'a> {
             else {
                 return Scan::default();
             };
-            transcript::scan(Path::new(transcript), &self.env.state_file("scan", session))
+            transcript::scan(
+                Path::new(transcript),
+                &self.env.state_file("scan", session),
+                self.env.now.timestamp(),
+            )
         })
     }
 }

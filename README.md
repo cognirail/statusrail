@@ -95,7 +95,7 @@ bar_tick = "┃"                # where the auto-compact window ends
 placeholder = "Tasks 0/0"     # shown while there is no data; "" hides the widget until there is
 
 [tokens]
-sub_label = "sub"
+sub_label = "sub"             # tok 24.9M +sub 7.6M; "" gives tok 24.9M · 7.6M
 placeholder = "tok 0"
 
 [limits]
@@ -114,6 +114,7 @@ keep_days = 7
 | `project` | folder and git branch, `*` when there are uncommitted changes |
 | `context` | context in use against the model's full window; `┃` where the auto-compact window ends; `⚠ compact` at `warn`, `⛔ /compact` at `danger` |
 | `duration` | session wall-clock time |
+| `burn` | tokens per minute used by the main agent and by subagents, over the last 5 minutes |
 | `tasks` | completed / total tasks |
 | `model` | model and reasoning effort |
 | `tokens` | tokens used by the main agent and by subagents |

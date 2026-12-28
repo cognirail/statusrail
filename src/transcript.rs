@@ -9,6 +9,7 @@ use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
+use chrono::DateTime;
 use serde::{Deserialize, Serialize};
 
 use crate::state;
@@ -16,6 +17,10 @@ use crate::state;
 /// Most bytes one render reads, so a large session is caught up over several renders instead of one slow one.
 /// 24 MB take 20 to 50 ms on an M-series laptop once the file is in the page cache.
 const BYTE_BUDGET: u64 = 24 * 1024 * 1024;
+
+/// The burn rate is averaged over this long. A message's usage is written when the message ends, so a shorter window
+/// would jump between nothing and one large message.
+const RATE_MINUTES: u32 = 5;
 
 /// Tokens of the four kinds the API bills.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,12 +44,20 @@ pub struct Tasks {
     pub completed: u64,
 }
 
+/// Tokens per minute over the last [`RATE_MINUTES`].
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct PerMinute {
+    pub main: u64,
+    pub sub: u64,
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Scan {
     /// Usage of the main agent.
     pub main: Usage,
     /// Usage of all subagents (including workflow agents), each API message counted once.
     pub sub: Usage,
+    pub per_minute: PerMinute,
     pub tasks: Tasks,
     /// False while a large transcript is still being read in slices across renders; totals are then a lower bound.
     pub caught_up: bool,
@@ -53,35 +66,35 @@ pub struct Scan {
 /// Reads what was appended to the session's transcripts since the last render and returns the running totals.
 ///
 /// `transcript` is the main `<session>.jsonl`; subagent files live under the sibling `<session>/subagents/` directory.
-/// `state_file` keeps byte offsets and totals between renders.
-pub fn scan(transcript: &Path, state_file: &Path) -> Scan {
-    scan_within(transcript, state_file, BYTE_BUDGET)
+/// `state_file` keeps byte offsets and totals between renders. `now` is in epoch seconds.
+pub fn scan(transcript: &Path, state_file: &Path, now: i64) -> Scan {
+    scan_within(transcript, state_file, now, BYTE_BUDGET)
 }
 
-fn scan_within(transcript: &Path, state_file: &Path, budget: u64) -> Scan {
+fn scan_within(transcript: &Path, state_file: &Path, now: i64, budget: u64) -> Scan {
     // Most renders find nothing appended. They are answered from a plain read: taking the lock and rewriting the
     // state file costs about 15 ms on macOS, against 0.5 ms for the read and the directory listing.
     let state: State = state::read(state_file);
     match sources(transcript) {
-        None => return state.totals(false),
+        None => return state.totals(false, now),
         Some(sources)
             if sources
                 .iter()
                 .all(|source| source.len == state.offset(source)) =>
         {
-            return state.totals(true);
+            return state.totals(true, now);
         }
         Some(_) => {}
     }
     let mut computed = None;
     let saved = state::update(state_file, |state: &mut State| {
-        *computed.insert(state.advance(transcript, budget))
+        *computed.insert(state.advance(transcript, now, budget))
     });
     // When the state cannot be locked or written back, the status line still shows what this render worked out.
     saved
         .ok()
         .or(computed)
-        .unwrap_or_else(|| State::default().advance(transcript, budget))
+        .unwrap_or_else(|| State::default().advance(transcript, now, budget))
 }
 
 struct Source {
@@ -162,6 +175,8 @@ fn open_at(path: &Path, offset: u64) -> io::Result<BufReader<File>> {
 struct UsageLine {
     #[serde(rename = "type")]
     kind: String,
+    /// RFC 3339.
+    timestamp: String,
     message: Option<UsageMessage>,
 }
 
@@ -229,14 +244,30 @@ struct State {
     tasks_deleted: BTreeSet<String>,
     /// FNV-1a hashes of the `message.id`s already counted, across all files.
     seen: HashSet<u64>,
+    /// The messages of the last [`RATE_MINUTES`].
+    recent: Vec<Recent>,
+}
+
+/// One counted message, for the burn rate.
+#[derive(Debug, Serialize, Deserialize)]
+struct Recent {
+    /// Epoch seconds.
+    at: i64,
+    is_main: bool,
+    tokens: u64,
+}
+
+/// Messages from this moment on are part of the burn rate at `now`.
+fn rate_since(now: i64) -> i64 {
+    now - i64::from(RATE_MINUTES) * 60
 }
 
 impl State {
-    fn advance(&mut self, transcript: &Path, mut budget: u64) -> Scan {
+    fn advance(&mut self, transcript: &Path, now: i64, mut budget: u64) -> Scan {
         // Listed here, under the state lock: against a listing taken before waiting for the lock, the offsets
         // another render saved in the meantime would look like truncated files.
         let Some(sources) = sources(transcript) else {
-            return self.totals(false);
+            return self.totals(false, now);
         };
         // A file shorter than what was consumed was truncated or replaced; its old totals cannot be subtracted.
         if sources
@@ -245,13 +276,14 @@ impl State {
         {
             *self = Self::default();
         }
+        self.recent.retain(|message| message.at >= rate_since(now));
         let mut caught_up = true;
         for (index, source) in sources.iter().enumerate() {
             if source.len <= self.offset(source) {
                 continue;
             }
             let is_main = index == 0;
-            if budget > 0 && self.read_appended(source, is_main, &mut budget) {
+            if budget > 0 && self.read_appended(source, is_main, now, &mut budget) {
                 continue;
             }
             caught_up = false;
@@ -259,20 +291,34 @@ impl State {
                 break;
             }
         }
-        self.totals(caught_up)
+        self.totals(caught_up, now)
     }
 
     fn offset(&self, source: &Source) -> u64 {
         self.offsets.get(&source.key).copied().unwrap_or(0)
     }
 
-    fn totals(&self, caught_up: bool) -> Scan {
+    fn per_minute(&self, is_main: bool, now: i64) -> u64 {
+        let tokens: u64 = self
+            .recent
+            .iter()
+            .filter(|message| message.is_main == is_main && message.at >= rate_since(now))
+            .map(|message| message.tokens)
+            .sum();
+        tokens / u64::from(RATE_MINUTES)
+    }
+
+    fn totals(&self, caught_up: bool, now: i64) -> Scan {
         let total = self
             .tasks_created
             .saturating_sub(count(self.tasks_deleted.len()));
         Scan {
             main: self.main,
             sub: self.sub,
+            per_minute: PerMinute {
+                main: self.per_minute(true, now),
+                sub: self.per_minute(false, now),
+            },
             tasks: Tasks {
                 total,
                 completed: count(self.tasks_completed.len()).min(total),
@@ -282,7 +328,13 @@ impl State {
     }
 
     /// Counts the complete lines after the consumed offset. True when the end of the file was reached.
-    fn read_appended(&mut self, source: &Source, is_main: bool, budget: &mut u64) -> bool {
+    fn read_appended(
+        &mut self,
+        source: &Source,
+        is_main: bool,
+        now: i64,
+        budget: &mut u64,
+    ) -> bool {
         let mut offset = self.offset(source);
         let Ok(mut reader) = open_at(&source.path, offset) else {
             return false;
@@ -298,7 +350,7 @@ impl State {
                 Ok(read) if line.ends_with(b"\n") => {
                     offset += count(read);
                     *budget = budget.saturating_sub(count(read));
-                    self.count_line(&line, is_main);
+                    self.count_line(&line, is_main, now);
                 }
                 // The writer is in the middle of the last line; it is read once it ends with a newline.
                 Ok(_) => break true,
@@ -309,7 +361,7 @@ impl State {
         reached_end
     }
 
-    fn count_line(&mut self, line: &[u8], is_main: bool) {
+    fn count_line(&mut self, line: &[u8], is_main: bool, now: i64) {
         // Most bytes are tool output and attachments; a substring search keeps them away from the JSON parser. A
         // quote inside a JSON string is always escaped, so these needles only match real keys and values.
         let Ok(line) = std::str::from_utf8(line) else {
@@ -319,7 +371,7 @@ impl State {
             return;
         }
         if line.contains(r#""usage""#) {
-            self.count_usage(line, is_main);
+            self.count_usage(line, is_main, now);
         }
         // Task tools belong to the main agent's task list.
         if is_main && line.contains(r#""name":"Task"#) {
@@ -327,7 +379,7 @@ impl State {
         }
     }
 
-    fn count_usage(&mut self, line: &str, is_main: bool) {
+    fn count_usage(&mut self, line: &str, is_main: bool, now: i64) {
         let Ok(parsed) = serde_json::from_str::<UsageLine>(line) else {
             return;
         };
@@ -342,15 +394,31 @@ impl State {
         if parsed.kind != "assistant" || !self.seen.insert(fnv1a(id.as_bytes())) {
             return;
         }
+        let usage = Usage {
+            input: usage.input.unwrap_or(0),
+            output: usage.output.unwrap_or(0),
+            cache_write: usage.cache_write.unwrap_or(0),
+            cache_read: usage.cache_read.unwrap_or(0),
+        };
         let total = if is_main {
             &mut self.main
         } else {
             &mut self.sub
         };
-        total.input += usage.input.unwrap_or(0);
-        total.output += usage.output.unwrap_or(0);
-        total.cache_write += usage.cache_write.unwrap_or(0);
-        total.cache_read += usage.cache_read.unwrap_or(0);
+        total.input += usage.input;
+        total.output += usage.output;
+        total.cache_write += usage.cache_write;
+        total.cache_read += usage.cache_read;
+        // Only recent messages are kept, so the first scan of a long session does not collect all of them.
+        if let Ok(at) = DateTime::parse_from_rfc3339(&parsed.timestamp)
+            && at.timestamp() >= rate_since(now)
+        {
+            self.recent.push(Recent {
+                at: at.timestamp(),
+                is_main,
+                tokens: usage.total(),
+            });
+        }
     }
 
     fn count_tasks(&mut self, line: &str) {
@@ -465,7 +533,11 @@ mod tests {
         }
 
         fn scan(&self) -> Scan {
-            scan(&self.main, &self.state)
+            self.scan_at(0)
+        }
+
+        fn scan_at(&self, now: i64) -> Scan {
+            scan(&self.main, &self.state, now)
         }
     }
 
@@ -479,6 +551,40 @@ mod tests {
         assert_eq!(scan.main.cache_read, 44);
         assert_eq!(scan.sub, Usage::default());
         assert!(scan.caught_up);
+    }
+
+    #[test]
+    fn burn_rate_averages_the_last_five_minutes_and_falls_to_zero_when_idle() {
+        let session = Session::new("rate");
+        let at = |time: &str, id: &str, input: u64| {
+            let usage = Usage {
+                input,
+                ..Usage::default()
+            };
+            let stamp = format!(r#"{{"timestamp":"2026-12-28T{time}.500Z","type""#);
+            assistant(id, usage).replacen(r#"{"type""#, &stamp, 1)
+        };
+        let clock = |time: &str| {
+            DateTime::parse_from_rfc3339(&format!("2026-12-28T{time}Z"))
+                .unwrap()
+                .timestamp()
+        };
+        let lines = at("09:00:00", "old", 900_000)
+            + &at("10:01:00", "m1", 5_000).repeat(2)
+            + &at("10:04:00", "m2", 10_000);
+        append(&session.main, &lines);
+        append(&session.sub("agent-a.jsonl"), &at("10:03:00", "s1", 2_500));
+        let rate = |time| session.scan_at(clock(time)).per_minute;
+        let per_minute = |main, sub| PerMinute { main, sub };
+        assert_eq!(rate("10:05:00"), per_minute(3_000, 500));
+        // Nothing is appended from here on: the rate still falls as messages leave the window.
+        assert_eq!(rate("10:07:00"), per_minute(2_000, 500));
+        assert_eq!(rate("10:20:00"), per_minute(0, 0));
+        // An append makes the state drop what left the window, and count what is new.
+        append(&session.main, &at("10:20:30", "m3", 50_000));
+        assert_eq!(rate("10:21:00"), per_minute(10_000, 0));
+        let state: State = state::read(&session.state);
+        assert_eq!(state.recent.len(), 1);
     }
 
     #[test]
@@ -536,7 +642,7 @@ mod tests {
         );
         append(&session.sub("agent-a.jsonl"), &assistant("s1", TEN));
         let budget = count(line.len());
-        let step = || scan_within(&session.main, &session.state, budget);
+        let step = || scan_within(&session.main, &session.state, 0, budget);
         for lines_read in 1..=3 {
             let scan = step();
             assert_eq!(scan.main.total(), ONE.total() * lines_read);
@@ -635,7 +741,7 @@ mod tests {
         // The state file's directory is a regular file, so the state can be neither locked nor written.
         let blocker = session.sandbox.dir.join("blocker");
         fs::write(&blocker, "").unwrap();
-        let scan = scan(&session.main, &blocker.join("scan.json"));
+        let scan = scan(&session.main, &blocker.join("scan.json"), 0);
         assert_eq!(scan.main, ONE);
         assert!(scan.caught_up);
     }

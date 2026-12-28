@@ -19,7 +19,7 @@ pub const SPEC: Spec = Spec {
 settings! {
     /// The `[tokens]` table of the config file.
     pub struct TokensConfig {
-        sub_label: String = "sub".to_owned(), "Subagent label", "Goes in front of the subagent total, as in `tok 24.9M +sub 7.6M`.";
+        sub_label: String = "sub".to_owned(), "Subagent label", "Goes in front of the subagent total, as in `tok 24.9M +sub 7.6M`. Empty: `tok 24.9M · 7.6M`, with the subagent total shown even when it is 0.";
         placeholder: String = "tok 0".to_owned(), "Placeholder", "Shown before there is data. Empty: hidden until then.";
     }
 }
@@ -36,16 +36,29 @@ fn text(scan: &Scan, sub_label: &str) -> Option<String> {
     }
     let mut parts = vec![
         style::paint(SECONDARY, "tok"),
-        style::paint(INFO, &format!(" {}", format::tokens(main))),
+        " ".to_owned(),
+        main_and_sub(main, sub, sub_label),
     ];
-    if sub > 0 {
-        parts.push(style::paint(SECONDARY, &format!(" +{sub_label}")));
-        parts.push(style::paint(INFO, &format!(" {}", format::tokens(sub))));
-    }
     if !scan.caught_up {
         parts.push(style::paint(SECONDARY, "…"));
     }
     Some(parts.concat())
+}
+
+/// The main agent's count followed by the subagents'. Without a label only the position tells the two apart, so both
+/// are always there; a labeled subagent count is left out while it is 0.
+pub(super) fn main_and_sub(main: u64, sub: u64, sub_label: &str) -> String {
+    let main = style::paint(INFO, &format::tokens(main));
+    let before_sub = match (sub_label, sub) {
+        ("", _) => " · ".to_owned(),
+        (_, 0) => return main,
+        (label, _) => format!(" +{label} "),
+    };
+    format!(
+        "{main}{}{}",
+        style::paint(SECONDARY, &before_sub),
+        style::paint(INFO, &format::tokens(sub))
+    )
 }
 
 #[cfg(test)]
@@ -78,6 +91,13 @@ mod tests {
         );
         assert_eq!(plain(&scan(1_500, 0, true)).as_deref(), Some("tok 1.5K"));
         assert_eq!(plain(&scan(0, 0, true)), None);
+    }
+
+    #[test]
+    fn without_a_label_both_totals_are_always_shown() {
+        let plain = |main, sub| style::strip(&text(&scan(main, sub, true), "").unwrap());
+        assert_eq!(plain(2_500_000, 400_000), "tok 2.5M · 400K");
+        assert_eq!(plain(2_500_000, 0), "tok 2.5M · 0");
     }
 
     #[test]
